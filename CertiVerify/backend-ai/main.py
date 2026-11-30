@@ -199,7 +199,7 @@ class ResetPasswordRequest(BaseModel):
 # --- GEMINI CLIENT & PDF/OCR HELPERS ---
 GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
 client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
-CANDIDATE_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+CANDIDATE_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
 
 def extract_text_from_pdf(file_bytes: bytes) -> str:
     text = ""
