@@ -1193,7 +1193,7 @@ async function handleAudit(event) {
   formData.append("actor", getActorString());
 
   try {
-    const response = await fetch(`${API_BASE}/api/v1/extract-coa`, { method: "POST", body: formData });
+    const controller = new AbortController(); const tId = setTimeout(() => controller.abort(), 35000); let response; try { response = await fetch(`${API_BASE}/api/v1/extract-coa`, { method: "POST", body: formData, signal: controller.signal }); } finally { clearTimeout(tId); }
     if (!response.ok) {
       const errData = await response.json();
       throw new Error(errData.detail || "Audit execution failed.");
@@ -1206,7 +1206,7 @@ async function handleAudit(event) {
     navigateTo("result");
   } catch (err) {
     stopAuditProcessingAnimation();
-    alert("Audit Error: " + err.message);
+    alert("Audit Error: " + (err.name === "AbortError" ? "Server took too long (>35s). Check Render logs or try again." : err.message));
   } finally {
     btnText.innerText = "Execute 5-Pillar Research AI Audit";
     submitBtn.disabled = false;
