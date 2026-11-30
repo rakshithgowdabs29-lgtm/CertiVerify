@@ -862,6 +862,12 @@ async def extract_coa(
             ocr_error=ocr_error,
         )
 
+        base_batch_id = str(result.get("batch_id") or "").strip() or f"BATCH-ENT-{uuid.uuid4().hex[:6].upper()}"
+        candidate_batch_id = base_batch_id
+        if db.query(DBBatchRecord).filter(DBBatchRecord.batch_id == candidate_batch_id).first():
+            candidate_batch_id = f"{base_batch_id}-{uuid.uuid4().hex[:4].upper()}"
+        result["batch_id"] = candidate_batch_id
+
         db_batch = DBBatchRecord(
             batch_id=result["batch_id"],
             filename=result["filename"],
