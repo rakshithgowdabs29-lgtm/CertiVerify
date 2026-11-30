@@ -197,8 +197,9 @@ class ResetPasswordRequest(BaseModel):
     new_password: str
 
 # --- GEMINI CLIENT & PDF/OCR HELPERS ---
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-CANDIDATE_MODELS = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"]
+GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
+client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+CANDIDATE_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
 
 def extract_text_from_pdf(file_bytes: bytes) -> str:
     text = ""
@@ -232,15 +233,20 @@ def inspect_pdf_tamper_signals(file_bytes: bytes, text: str) -> list[str]:
         signals.append("Document text contains modification/edit annotations requiring QA verification.")
     return signals
 
-def ocr_pdf_with_gemini(file_bytes: bytes, doc_label: str = "PDF document") -> str:
-    if not file_bytes or not os.environ.get("GEMINI_API_KEY"):
-        return ""
+def ocr_pdf_with_gemini(file_bytes: bytes, doc_label: str = "PDF document") -> tuple[str, Optional[str]]:
+    if not file_bytes:
+        return "", "Empty PDF byte stream."
+    if not client or not GEMINI_API_KEY:
+        return "", "GEMINI_API_KEY is not configured on the backend server."
+
     prompt = (
         f"Perform optical character recognition (OCR) on this {doc_label}. "
         "Transcribe all visible text, tables, batch/lot IDs, material names, suppliers, "
         "specification limits, and analytical test results accurately as plain text."
     )
     pdf_part = types.Part.from_bytes(data=file_bytes, mime_type="application/pdf")
+    errors: list[str] = []
+
     for model_name in CANDIDATE_MODELS:
         try:
             response = client.models.generate_content(
@@ -249,19 +255,22 @@ def ocr_pdf_with_gemini(file_bytes: bytes, doc_label: str = "PDF document") -> s
                 config=types.GenerateContentConfig(temperature=0.0),
             )
             if response and response.text and response.text.strip():
-                return response.text.strip()
-        except Exception:
+                return response.text.strip(), None
+            errors.append(f"{model_name}: empty response")
+        except Exception as exc:
+            errors.append(f"{model_name}: {str(exc)[:140]}")
             continue
-    return ""
 
-def load_pdf_text_with_ocr_fallback(file_bytes: bytes, doc_label: str = "CoA PDF") -> tuple[str, bool]:
+    return "", " | ".join(errors) if errors else "OCR returned no text."
+
+def load_pdf_text_with_ocr_fallback(file_bytes: bytes, doc_label: str = "CoA PDF") -> tuple[str, bool, Optional[str]]:
     extracted = extract_text_from_pdf(file_bytes)
     if len(extracted.strip()) >= 25 and not extracted.startswith("PDF extraction fallback:"):
-        return extracted.strip(), False
-    ocr_text = ocr_pdf_with_gemini(file_bytes, doc_label=doc_label)
+        return extracted.strip(), False, None
+    ocr_text, ocr_err = ocr_pdf_with_gemini(file_bytes, doc_label=doc_label)
     if ocr_text.strip():
-        return ocr_text.strip(), True
-    return extracted.strip(), False
+        return ocr_text.strip(), True, None
+    return extracted.strip(), False, ocr_err
 
 def clean_extracted_text(raw_text: str) -> str:
     cleaned = re.sub(r"[ \t]+", " ", raw_text)
@@ -394,7 +403,7 @@ def build_rejected_document_result(filename: str, reason: str, used_ocr: bool = 
         "sha256_hash": hashlib.sha256(f"{doc_id}-{filename}-{datetime.utcnow().isoformat()}".encode()).hexdigest(),
     }
 
-def validate_coa_content(coa_text: str, filename: str) -> tuple[bool, str]:
+def validate_coa_content(coa_text: str, filename: str, ocr_error: Optional[str] = None) -> tuple[bool, str]:
     combined = f"{filename} {coa_text}".lower()
 
     non_coa_terms = [
@@ -407,12 +416,14 @@ def validate_coa_content(coa_text: str, filename: str) -> tuple[bool, str]:
         return False, f"Detected non-CoA document indicators ({', '.join(matched_non_coa[:3])}). Exam hall tickets and academic records cannot be validated as CoA batch releases."
 
     if len(coa_text.strip()) < 25:
-        return False, "Uploaded PDF contains little or no extractable text even after OCR; cannot verify CoA analytical data."
+        detail_msg = f" OCR diagnostic: {ocr_error}" if ocr_error else ""
+        return False, f"Uploaded PDF contains little or no extractable text; cannot verify CoA analytical data.{detail_msg}"
 
     coa_terms = [
         "certificate of analysis", "coa", "assay", "purity", "specification",
         "batch", "lot", "hplc", "moisture", "loss on drying", "heavy metals",
-        "lead", "ph", "usp", "ep", "ich", "ppm", "mg/kg", "analytical", "test result"
+        "lead", "ph", "usp", "ep", "ich", "ppm", "mg/kg", "analytical", "test result",
+        "spesifikasi", "kadar air", "hama", "benda asing", "produk", "tanggal cetak"
     ]
     coa_hits = sum(1 for term in coa_terms if term in combined)
     if coa_hits < 2:
@@ -420,8 +431,8 @@ def validate_coa_content(coa_text: str, filename: str) -> tuple[bool, str]:
 
     return True, "Valid CoA structure detected."
 
-def analyze_coa_locally(coa_text: str, po_text: str, filename: str, db_session=None, used_ocr: bool = False, tamper_signals: Optional[list[str]] = None) -> dict:
-    is_valid, reason = validate_coa_content(coa_text, filename)
+def analyze_coa_locally(coa_text: str, po_text: str, filename: str, db_session=None, used_ocr: bool = False, tamper_signals: Optional[list[str]] = None, ocr_error: Optional[str] = None) -> dict:
+    is_valid, reason = validate_coa_content(coa_text, filename, ocr_error=ocr_error)
     if not is_valid:
         return build_rejected_document_result(filename, reason, used_ocr=used_ocr)
 
@@ -478,8 +489,8 @@ def analyze_coa_locally(coa_text: str, po_text: str, filename: str, db_session=N
         "sha256_hash": hashlib.sha256(f"{batch_id}-{filename}-{datetime.utcnow().isoformat()}".encode()).hexdigest(),
     }
 
-def analyze_coa_with_gemini(coa_text: str, po_text: str, filename: str, db_session=None, used_ocr: bool = False, tamper_signals: Optional[list[str]] = None) -> dict:
-    is_valid, reason = validate_coa_content(coa_text, filename)
+def analyze_coa_with_gemini(coa_text: str, po_text: str, filename: str, db_session=None, used_ocr: bool = False, tamper_signals: Optional[list[str]] = None, ocr_error: Optional[str] = None) -> dict:
+    is_valid, reason = validate_coa_content(coa_text, filename, ocr_error=ocr_error)
     if not is_valid:
         return build_rejected_document_result(filename, reason, used_ocr=used_ocr)
 
@@ -487,8 +498,8 @@ def analyze_coa_with_gemini(coa_text: str, po_text: str, filename: str, db_sessi
     sanitized_po = clean_extracted_text(po_text) if po_text.strip() else "None provided"
 
     prompt = f"""
-    You are an expert pharmaceutical and chemical QA compliance auditor.
-    First determine if '{filename}' and its text represent a genuine Certificate of Analysis (CoA) with analytical/quality test parameters.
+    You are an expert pharmaceutical, food, and chemical QA compliance auditor.
+    First determine if '{filename}' and its text represent a genuine Certificate of Analysis (CoA) with analytical/quality/product test parameters (in any language, including English or Indonesian).
     If the document is an exam hall ticket, admit card, syllabus, invoice without lab specs, or unrelated document, set "is_valid_coa": false and explain why in "rejection_reason".
     Also evaluate if the certificate shows signs of tampering, inconsistent numbers, or mismatches against any provided Purchase Order / Invoice text, and explain why in "suspicious_reasons".
 
@@ -524,21 +535,22 @@ def analyze_coa_with_gemini(coa_text: str, po_text: str, filename: str, db_sessi
     """
 
     response_text = None
-    for model_name in CANDIDATE_MODELS:
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1),
-            )
-            if response and response.text:
-                response_text = response.text
-                break
-        except Exception:
-            continue
+    if client:
+        for model_name in CANDIDATE_MODELS:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1),
+                )
+                if response and response.text:
+                    response_text = response.text
+                    break
+            except Exception:
+                continue
 
     if not response_text:
-        return analyze_coa_locally(coa_text, po_text, filename, db_session=db_session, used_ocr=used_ocr, tamper_signals=tamper_signals)
+        return analyze_coa_locally(coa_text, po_text, filename, db_session=db_session, used_ocr=used_ocr, tamper_signals=tamper_signals, ocr_error=ocr_error)
 
     try:
         ai_data = json.loads(response_text)
@@ -599,7 +611,7 @@ def analyze_coa_with_gemini(coa_text: str, po_text: str, filename: str, db_sessi
             + [f"ML Anomaly Screening: {anomaly_flag}"]
             + [f"Suspicious / Tamper Finding: {s}" for s in suspicious_reasons]
         ))
-        alerts = [f"ALERT: {item}" for item in suspicious_reasons] + ([f"ALERT [OOS]: One or more analytical parameters failed specification."] if not all_params_passed else [])
+        alerts = [f"ALERT: {item}" for item in suspicious_reasons] + (["ALERT [OOS]: One or more analytical parameters failed specification."] if not all_params_passed else [])
         alerts = list(dict.fromkeys(alerts))
 
         return {
@@ -625,7 +637,7 @@ def analyze_coa_with_gemini(coa_text: str, po_text: str, filename: str, db_sessi
             "sha256_hash": hashlib.sha256(f"{batch_id}-{filename}-{datetime.utcnow().isoformat()}".encode()).hexdigest(),
         }
     except Exception:
-        return analyze_coa_locally(coa_text, po_text, filename, db_session=db_session, used_ocr=used_ocr, tamper_signals=tamper_signals)
+        return analyze_coa_locally(coa_text, po_text, filename, db_session=db_session, used_ocr=used_ocr, tamper_signals=tamper_signals, ocr_error=ocr_error)
 
 # --- API ROUTES ---
 @app.get("/")
@@ -832,13 +844,13 @@ async def extract_coa(
     try:
         actor_email = normalize_actor(actor)
         coa_bytes = await file.read()
-        coa_text, used_ocr = load_pdf_text_with_ocr_fallback(coa_bytes, doc_label="Certificate of Analysis PDF")
+        coa_text, used_ocr, ocr_error = load_pdf_text_with_ocr_fallback(coa_bytes, doc_label="Certificate of Analysis PDF")
         tamper_signals = inspect_pdf_tamper_signals(coa_bytes, coa_text)
 
         po_text = ""
         if po_file:
             po_bytes = await po_file.read()
-            po_text, _ = load_pdf_text_with_ocr_fallback(po_bytes, doc_label="Purchase Order / Invoice PDF")
+            po_text, _, _ = load_pdf_text_with_ocr_fallback(po_bytes, doc_label="Purchase Order / Invoice PDF")
 
         result = analyze_coa_with_gemini(
             coa_text,
@@ -847,6 +859,7 @@ async def extract_coa(
             db_session=db,
             used_ocr=used_ocr,
             tamper_signals=tamper_signals,
+            ocr_error=ocr_error,
         )
 
         db_batch = DBBatchRecord(
