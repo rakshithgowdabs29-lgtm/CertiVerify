@@ -1,4 +1,4 @@
-import hashlib, hmac, secrets, smtplib
+﻿import hashlib, hmac, secrets, smtplib
 from email.message import EmailMessage
 from typing import Optional
 from fastapi import HTTPException
@@ -39,9 +39,8 @@ def normalize_actor(actor: Optional[str]) -> str:
 
 def send_otp_gmail(recipient_email: str, otp_code: str) -> None:
     if not SMTP_USER or not SMTP_PASS: raise HTTPException(status_code=503, detail='SMTP not configured.')
-    msg = EmailMessage(); msg['Subject'] = 'CertiVerify AI � Password Reset OTP'; msg['From'] = SMTP_FROM; msg['To'] = recipient_email
+    msg = EmailMessage(); msg['Subject'] = 'CertiVerify AI — Password Reset OTP'; msg['From'] = SMTP_FROM; msg['To'] = recipient_email
     msg.set_content(f'Your CertiVerify AI password reset OTP is: {otp_code}')
     try:
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as srv: srv.starttls(); srv.login(SMTP_USER, SMTP_PASS); srv.send_message(msg)
     except Exception as exc: raise HTTPException(status_code=502, detail=str(exc))
-
