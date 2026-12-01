@@ -17,6 +17,7 @@ def require_role(role: Optional[str], allowed: set[str], action_label: str) -> s
 
 def hash_password(p: str) -> str:
     s = secrets.token_hex(16)
+    d = hashlib.pbkdf2_hmac('sha256', p.encode(), s.encode(), 120_000).hex()
     return f'{s}'
 
 def verify_password(p: str, h: str) -> bool:
