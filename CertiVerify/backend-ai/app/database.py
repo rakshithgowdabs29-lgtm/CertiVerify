@@ -1,34 +1,21 @@
-﻿from sqlalchemy import create_engine, text
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+﻿import os
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.orm import declarative_base, sessionmaker
 
 from app.config import DATABASE_URL
 
-engine_kwargs = {"pool_pre_ping": True}
-if not DATABASE_URL.startswith("sqlite"):
-    engine_kwargs["pool_recycle"] = 1800
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 
-engine = create_engine(DATABASE_URL, **engine_kwargs)
+engine = create_engine(
+    DATABASE_URL,
+    connect_args=connect_args,
+    pool_pre_ping=True,
+    pool_size=10 if not DATABASE_URL.startswith("sqlite") else 5,
+    max_overflow=20 if not DATABASE_URL.startswith("sqlite") else 10,
+)
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
-
-
-def ensure_schema_upgrades() -> None:
-    if engine.dialect.name != "postgresql":
-        return
-    statements = [
-        "ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS username VARCHAR",
-        "ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS name VARCHAR",
-        "ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS email VARCHAR",
-        "ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS password_hash VARCHAR",
-        "ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS company_or_college VARCHAR",
-        "ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS role VARCHAR DEFAULT 'reviewer'",
-        "ALTER TABLE user_accounts ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP",
-        "CREATE UNIQUE INDEX IF NOT EXISTS ix_user_accounts_username ON user_accounts (username)",
-    ]
-    with engine.begin() as conn:
-        for stmt in statements:
-            conn.execute(text(stmt))
 
 
 def get_db():
@@ -37,3 +24,22 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def ensure_schema_upgrades() -> None:
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    target_tables = ["user_accounts", "batch_records", "spec_rules", "audit_logs"]
+
+    with engine.begin() as conn:
+        for table_name in target_tables:
+            if table_name not in tables:
+                continue
+            existing_cols = {col["name"] for col in inspector.get_columns(table_name)}
+            if "org_key" not in existing_cols:
+                conn.execute(
+                    text(f"ALTER TABLE {table_name} ADD COLUMN org_key VARCHAR(160) DEFAULT 'default'")
+                )
+                conn.execute(
+                    text(f"UPDATE {table_name} SET org_key = 'default' WHERE org_key IS NULL OR org_key = ''")
+                )

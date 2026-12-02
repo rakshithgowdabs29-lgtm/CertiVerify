@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
 <meta charset="UTF-8">
@@ -1791,6 +1791,85 @@ function renderAuditResult(r, persist = true) {
     if (roleBadge && user.role) {
       roleBadge.textContent = `Role: ${user.role}`;
     }
+  });
+})();
+</script>
+<script>
+(function () {
+  const API_BASE = window.CERTIVERIFY_API_BASE || "https://certiverify-backend-loxl.onrender.com";
+  const origFetch = window.fetch.bind(window);
+
+  function getAuthToken() {
+    return localStorage.getItem("certiverify_token") || sessionStorage.getItem("certiverify_token") || "";
+  }
+
+  function getCurrentRole() {
+    return (localStorage.getItem("certiverify_role") || sessionStorage.getItem("certiverify_role") || "analyst").toLowerCase();
+  }
+
+  window.fetch = function (input, init = {}) {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    const headers = new Headers(init.headers || {});
+    const token = getAuthToken();
+    if (token && url.startsWith(API_BASE) && !headers.has("Authorization")) {
+      headers.set("Authorization", "Bearer " + token);
+    }
+    return origFetch(input, { ...init, headers });
+  };
+
+  window.downloadCertiVerifyReport = async function (batchId) {
+    if (!batchId) return;
+    const token = getAuthToken();
+    const res = await origFetch(`${API_BASE}/api/v1/ledger/${encodeURIComponent(batchId)}/report`, {
+      headers: token ? { Authorization: "Bearer " + token } : {}
+    });
+    if (!res.ok) {
+      alert("Unable to download report (" + res.status + ").");
+      return;
+    }
+    const blob = await res.blob();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `${batchId}_verification_report.txt`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1500);
+  };
+
+  function applyRoleAndReportUI() {
+    const role = getCurrentRole();
+    const canSignOrManage = role === "reviewer" || role === "admin";
+    const isAdmin = role === "admin";
+
+    document.querySelectorAll("[data-sign-btn], .sign-batch-btn, button[id*='sign']").forEach((el) => {
+      el.disabled = !canSignOrManage;
+      el.title = canSignOrManage ? "QA Sign-Off" : "Requires reviewer or admin role";
+    });
+
+    document.querySelectorAll("[data-admin-only], .clear-history-btn, button[id*='clear-all']").forEach((el) => {
+      el.disabled = !isAdmin;
+      el.title = isAdmin ? "Admin action" : "Requires admin role";
+    });
+
+    document.querySelectorAll("[data-batch-id]").forEach((row) => {
+      const batchId = row.getAttribute("data-batch-id");
+      if (batchId && !row.querySelector(".cv-report-btn")) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cv-report-btn";
+        btn.textContent = "Download Report";
+        btn.style.marginLeft = "8px";
+        btn.onclick = () => window.downloadCertiVerifyReport(batchId);
+        row.appendChild(btn);
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", applyRoleAndReportUI);
+  new MutationObserver(applyRoleAndReportUI).observe(document.body || document.documentElement, {
+    childList: true,
+    subtree: true
   });
 })();
 </script>
