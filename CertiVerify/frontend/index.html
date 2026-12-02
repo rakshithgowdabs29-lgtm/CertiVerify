@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CertiVerify AI â€” Compliance Audits in Seconds</title>
+<title>CertiVerify AI - Compliance Audits in Seconds</title>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#7c5cff">
 <meta name="mobile-web-app-capable" content="yes">
@@ -221,11 +221,11 @@ input[type=file]::file-selector-button {
       </div>
       <div>
         <label class="block text-[11px] font-semibold uppercase text-violet-300 mb-1">Password *</label>
-        <input type="password" id="login-password" required placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-white/[.05] border border-white/15 text-white outline-none focus:border-violet-400">
+        <input type="password" id="login-password" required placeholder="********" class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-white/[.05] border border-white/15 text-white outline-none focus:border-violet-400">
       </div>
       <button type="submit" id="login-btn" class="btn-p w-full !py-3 text-xs uppercase tracking-wider">Sign In &amp; Load Saved Progress</button>
       <p class="text-[11px] text-center text-slate-400">
-        New here? <button type="button" onclick="switchAuthTab('register')" class="text-violet-300 underline font-semibold">Create an account</button> Â·
+        New here? <button type="button" onclick="switchAuthTab('register')" class="text-violet-300 underline font-semibold">Create an account</button> |
         <button type="button" onclick="switchAuthTab('forgot')" class="text-pink-300 underline font-semibold">Forgot password?</button>
       </p>
     </form>
@@ -348,7 +348,7 @@ input[type=file]::file-selector-button {
   <section id="page-home" class="page-view active">
     <div class="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
       <div class="lg:col-span-7 space-y-5">
-        <span class="pill-badge"><b></b>FDA 21 CFR Part 11 Â· USP Â· EP Â· ICH Q3D</span>
+        <span class="pill-badge"><b></b>FDA 21 CFR Part 11 | USP | EP | ICH Q3D</span>
         <h1 class="font-display text-4xl sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.05] text-white">
           Certify every batch <span class="grad">before it ships.</span>
         </h1>
@@ -803,7 +803,7 @@ function loadDemoSampleAudit() {
     ],
     deviations: [],
     capa_recommendations: [
-      "Sample demo dossier â€” no live backend write performed.",
+      "Sample demo dossier - no live backend write performed.",
       "Archive SHA-256 seal with batch release record prior to dispensing."
     ],
     sha256_hash: "8f4b2c9e1a7d6053c2e9b4a1f0d8c7b6a5e4d3c2b1a09f8e7d6c5b4a3f2e1d0c"
@@ -833,7 +833,7 @@ function recordQaDecision(decision) {
   try { localStorage.setItem(key, JSON.stringify(entry)); } catch {}
 
   if (statusEl) {
-    statusEl.innerText = `${decision} by ${signer} at ${stamp} â€” "${reason}"`;
+    statusEl.innerText = `${decision} by ${signer} at ${stamp} - "${reason}"`;
     statusEl.className = decision === "APPROVED" ? "text-[11px] text-emerald-300 font-semibold" : "text-[11px] text-rose-300 font-semibold";
   }
   if (reasonInput) reasonInput.value = "";
@@ -845,7 +845,7 @@ function syncEsignBoxForBatch(batchId) {
   try {
     const saved = JSON.parse(localStorage.getItem(`certiverify_esign_${batchId}`) || "null");
     if (saved) {
-      statusEl.innerText = `${saved.decision} by ${saved.signer} at ${saved.stamp} â€” "${saved.reason}"`;
+      statusEl.innerText = `${saved.decision} by ${saved.signer} at ${saved.stamp} - "${saved.reason}"`;
       statusEl.className = saved.decision === "APPROVED" ? "text-[11px] text-emerald-300 font-semibold" : "text-[11px] text-rose-300 font-semibold";
       return;
     }
@@ -1375,7 +1375,7 @@ async function loadAuditTrail() {
 function renderAuditResult(r, persist = true) {
   currentResultRecord = r;
   document.getElementById("res-engine").innerText = r.ai_engine || "CertiVerify 5-Pillar Engine";
-  document.getElementById("res-title").innerText = `${r.batch_id} â€” ${r.material_name || "Material"}`;
+  document.getElementById("res-title").innerText = `${r.batch_id} - ${r.material_name || "Material"}`;
   document.getElementById("res-supplier").innerText = `Supplier: ${r.supplier} | Audited: ${r.timestamp}`;
 
   const isCompliant = r.status === "COMPLIANT" || r.status === "PASS";
@@ -1425,7 +1425,7 @@ function renderAuditResult(r, persist = true) {
 </script>
 
 <script>
-/* CertiVerify UI Upgrade Layer â€” visuals only.
+/* CertiVerify UI Upgrade Layer - visuals only.
    Does NOT touch API_BASE, auth, fetch calls, storage or data logic. */
 (function () {
   'use strict';
@@ -1660,7 +1660,7 @@ function renderAuditResult(r, persist = true) {
       wrap.addEventListener('mousemove', e => { const r = wrap.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; $$('.ui-chip', wrap).forEach(c => c.style.transform = 'translate(' + (x * c.dataset.d * 20) + 'px,' + (y * c.dataset.d * 20) + 'px)'); });
       wrap.addEventListener('mouseleave', () => $$('.ui-chip', wrap).forEach(c => c.style.transform = ''));
     }
-    const names = ['USP Monographs', 'European Pharmacopoeia', 'ICH Q3D', 'FDA 21 CFR Part 11', 'SHA-256 Sealing', 'CoA â†” PO Matching', 'CAPA Directives', 'Batch Anomaly Screening'];
+    const names = ['USP Monographs', 'European Pharmacopoeia', 'ICH Q3D', 'FDA 21 CFR Part 11', 'SHA-256 Sealing', 'CoA <-> PO Matching', 'CAPA Directives', 'Batch Anomaly Screening'];
     const items = names.map(n => '<span><i class="fa-solid fa-diamond"></i>' + n + '</span>').join('');
     const tk = document.createElement('div'); tk.id = 'ui-ticker'; tk.innerHTML = '<div>' + items + items + '</div>'; home.appendChild(tk);
     $$('.card', home).forEach(c => { if (c !== card) tilt(c, 10); });
@@ -1730,68 +1730,6 @@ function renderAuditResult(r, persist = true) {
   if (gate && !gate.classList.contains('unlocked')) anim($('.card', gate), [{ opacity: 0, transform: 'translateY(34px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 900, easing: EASE, fill: 'backwards', delay: 150 });
   if (gate) new MutationObserver(() => { if (gate.classList.contains('unlocked')) { lastRoute = null; onRoute(curRoute(), 250); } }).observe(gate, { attributes: true, attributeFilter: ['class'] });
   onRoute(curRoute(), 150);
-})();
-</script>
-<script id="certiverify-step2-wiring">
-(function () {
-  const apiBase = window.API_BASE || window.CERTIVERIFY_API_BASE || "https://certiverify-backend-loxl.onrender.com";
-
-  function getActiveUser() {
-    for (const k of ["certiverify_user", "cv_user", "user", "currentUser"]) {
-      try {
-        const raw = localStorage.getItem(k);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && (parsed.email || parsed.username)) return parsed;
-        }
-      } catch (_) {}
-    }
-    return { name: "QA Operator", email: "qa.operator@certiverify.ai", role: "reviewer" };
-  }
-
-  window.loadBackendSpecRules = async function () {
-    try {
-      const res = await fetch(`${apiBase}/api/v1/specs`);
-      if (!res.ok) return [];
-      const rules = await res.json();
-      window.__CERTIVERIFY_SPEC_RULES__ = rules;
-      const target = document.getElementById("backend-spec-rules") || document.querySelector("[data-spec-rules]");
-      if (target && Array.isArray(rules)) {
-        target.innerHTML = rules.map(r => `<div><strong>[${r.standard}]</strong> ${r.parameter_name}: ${r.min_value ?? "—"} to ${r.max_value ?? "—"} ${r.unit || ""}</div>`).join("");
-      }
-      return rules;
-    } catch (_) {
-      return [];
-    }
-  };
-
-  window.submitBackendBatchSign = async function (batchId, decision, reason) {
-    const user = getActiveUser();
-    const res = await fetch(`${apiBase}/api/v1/ledger/${encodeURIComponent(batchId)}/sign`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        decision,
-        reason: (reason || "").trim() || `${decision} recorded via CertiVerify QA console`,
-        actor: user.email || user.username,
-        role: user.role || "reviewer"
-      })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data.detail || `Sign-off failed (${res.status})`);
-    }
-    return data;
-  };
-
-  document.addEventListener("DOMContentLoaded", () => {
-    window.loadBackendSpecRules();
-    const user = getActiveUser();
-    const roleBadge = document.getElementById("active-user-role") || document.querySelector("[data-user-role]");
-    if (roleBadge && user.role) {
-      roleBadge.textContent = `Role: ${user.role}`;
-    }
-  });
 })();
 </script>
 <script>
@@ -1871,6 +1809,90 @@ function renderAuditResult(r, persist = true) {
     childList: true,
     subtree: true
   });
+})();
+</script>
+<script id="certiverify-enterprise-wiring">
+(function () {
+  const baseUrl = window.API_BASE || "https://certiverify-backend-loxl.onrender.com";
+  const rawFetch = window.fetch.bind(window);
+  function readToken() {
+    return localStorage.getItem("certi_token") || localStorage.getItem("certiverify_token") || "";
+  }
+  function readUser() {
+    try {
+      const u = JSON.parse(localStorage.getItem("certi_user") || "null");
+      if (u && (u.email || u.username)) return u;
+    } catch (_) {}
+    return (typeof activeUser !== "undefined") ? activeUser : null;
+  }
+  window.fetch = function (input, init = {}) {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    const headers = new Headers(init.headers || {});
+    const token = readToken();
+    if (token && url.startsWith(baseUrl) && !headers.has("Authorization")) {
+      headers.set("Authorization", "Bearer " + token);
+    }
+    return rawFetch(input, { ...init, headers });
+  };
+  window.downloadCertiVerifyReport = async function (batchId) {
+    const id = batchId || (typeof currentResultRecord !== "undefined" && currentResultRecord && currentResultRecord.batch_id);
+    if (!id) return alert("Open a batch result first.");
+    const res = await fetch(${baseUrl}/api/v1/ledger//report);
+    if (!res.ok) return alert("Report download failed (" + res.status + ").");
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = ${id}_verification_report.txt;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  };
+  window.recordQaDecision = async function (decision) {
+    if (typeof currentResultRecord === "undefined" || !currentResultRecord) return alert("Load or run a batch audit first.");
+    const u = readUser();
+    const role = ((u && u.role) || "analyst").toLowerCase();
+    if (role !== "reviewer" && role !== "admin") return alert("Only reviewer or admin roles can sign off batches.");
+    const reasonInput = document.getElementById("esign-reason");
+    const statusEl = document.getElementById("esign-status");
+    const reason = (reasonInput && reasonInput.value.trim()) || (decision === "APPROVED" ? "Verified against specification limits." : "Held pending QA investigation.");
+    const res = await fetch(${baseUrl}/api/v1/ledger//sign, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision, reason, actor: (u && (u.email || u.username)) || "qa@certiverify.ai", role })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return alert("Sign-off error: " + (data.detail || res.status));
+    if (statusEl && data.signature) {
+      statusEl.innerText = ${data.signature.decision} by  () at  - "";
+      statusEl.className = decision === "APPROVED" ? "text-[11px] text-emerald-300 font-semibold" : "text-[11px] text-rose-300 font-semibold";
+    }
+    if (reasonInput) reasonInput.value = "";
+    if (typeof loadLedger === "function") loadLedger();
+    if (typeof loadAuditTrail === "function") loadAuditTrail();
+  };
+  function syncUi() {
+    const u = readUser();
+    const chip = document.getElementById("user-chip-label");
+    if (chip && u) chip.innerText = ${u.name} (@) [];
+    const bar = document.querySelector("#page-result .no-print");
+    if (bar && !document.getElementById("btn-download-txt-report")) {
+      const btn = document.createElement("button");
+      btn.id = "btn-download-txt-report";
+      btn.type = "button";
+      btn.className = "btn-g !py-1.5 !px-3.5 text-xs inline-flex items-center gap-1.5 border-amber-500/40 text-amber-200";
+      btn.innerHTML = '<i class="fa-solid fa-file-lines text-[11px]"></i><span>Download Report</span>';
+      btn.onclick = () => window.downloadCertiVerifyReport();
+      bar.appendChild(btn);
+    }
+    document.querySelectorAll("*").forEach((el) => {
+      if (el.children.length === 0 && (el.textContent || "").trim() === "Loading batch ledger...") {
+        el.textContent = "No batches found for this workspace yet.";
+      }
+    });
+  }
+  document.addEventListener("DOMContentLoaded", syncUi);
+  setInterval(syncUi, 1500);
 })();
 </script>
 </body>
