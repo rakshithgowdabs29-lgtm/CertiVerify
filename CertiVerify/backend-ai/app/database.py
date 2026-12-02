@@ -29,17 +29,44 @@ def get_db():
 def ensure_schema_upgrades() -> None:
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())
-    target_tables = ["user_accounts", "batch_records", "spec_rules", "audit_logs"]
+    is_postgres = engine.dialect.name == "postgresql"
+    ts_default = "CURRENT_TIMESTAMP" if is_postgres else "(datetime('now'))"
+
+    column_patches = {
+        "user_accounts": [
+            ("org_key", "VARCHAR(160) DEFAULT 'default'"),
+            ("created_at", f"TIMESTAMP WITH TIME ZONE DEFAULT {ts_default}" if is_postgres else f"DATETIME DEFAULT {ts_default}"),
+        ],
+        "spec_rules": [
+            ("org_key", "VARCHAR(160) DEFAULT 'default'"),
+            ("created_at", f"TIMESTAMP WITH TIME ZONE DEFAULT {ts_default}" if is_postgres else f"DATETIME DEFAULT {ts_default}"),
+        ],
+        "batch_records": [
+            ("org_key", "VARCHAR(160) DEFAULT 'default'"),
+        ],
+        "batch_alerts": [
+            ("org_key", "VARCHAR(160) DEFAULT 'default'"),
+            ("created_at", f"TIMESTAMP WITH TIME ZONE DEFAULT {ts_default}" if is_postgres else f"DATETIME DEFAULT {ts_default}"),
+        ],
+        "batch_signatures": [
+            ("org_key", "VARCHAR(160) DEFAULT 'default'"),
+            ("signed_at", f"TIMESTAMP WITH TIME ZONE DEFAULT {ts_default}" if is_postgres else f"DATETIME DEFAULT {ts_default}"),
+        ],
+        "audit_logs": [
+            ("org_key", "VARCHAR(160) DEFAULT 'default'"),
+            ("timestamp", f"TIMESTAMP WITH TIME ZONE DEFAULT {ts_default}" if is_postgres else f"DATETIME DEFAULT {ts_default}"),
+        ],
+    }
 
     with engine.begin() as conn:
-        for table_name in target_tables:
+        for table_name, cols_to_add in column_patches.items():
             if table_name not in tables:
                 continue
             existing_cols = {col["name"] for col in inspector.get_columns(table_name)}
-            if "org_key" not in existing_cols:
-                conn.execute(
-                    text(f"ALTER TABLE {table_name} ADD COLUMN org_key VARCHAR(160) DEFAULT 'default'")
-                )
+            for col_name, col_type in cols_to_add:
+                if col_name not in existing_cols:
+                    conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_type}"))
+            if "org_key" in {c[0] for c in cols_to_add}:
                 conn.execute(
                     text(f"UPDATE {table_name} SET org_key = 'default' WHERE org_key IS NULL OR org_key = ''")
                 )
