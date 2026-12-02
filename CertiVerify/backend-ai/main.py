@@ -1,3 +1,4 @@
+from app.routes import router
 import os
 import io
 import json
@@ -954,3 +955,4 @@ async def extract_coa(
 def get_audit_trail(db: Session = Depends(get_db)):
     logs = db.query(DBAuditLog).order_by(DBAuditLog.id.desc()).limit(50).all()
     return [{"id": l.id, "timestamp": l.timestamp.strftime("%Y-%m-%d %H:%M:%S UTC"), "user": l.user_email, "action": l.action_type, "details": l.details} for l in logs]
+app.include_router(router)
