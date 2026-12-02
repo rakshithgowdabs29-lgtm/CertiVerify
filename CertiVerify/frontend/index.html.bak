@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CertiVerify AI — Compliance Audits in Seconds</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#7c5cff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+        display: ['Sora', 'sans-serif']
+      }
+    }
+  }
+};
+</script>
+<style>
+:root {
+  --v: #7c5cff;
+  --p: #ff5fa2;
+  --a: #ffb84d;
+  --b: #2f6bff;
+  --bg: #07060d;
+  --glass: rgba(18, 15, 34, 0.64);
+  --border: rgba(255, 255, 255, 0.1);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  background: var(--bg); color: #e7e5f2;
+  font-family: 'Inter', sans-serif; overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, .font-display { font-family: 'Sora', sans-serif; }
+::selection { background: var(--v); color: #fff; }
+
+#auth-gate {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(7, 6, 13, 0.96);
+  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; overflow-y: auto;
+}
+#auth-gate.unlocked { display: none !important; }
+
+.aurora { position: fixed; inset: 0; z-index: -3; overflow: hidden; pointer-events: none; background: radial-gradient(circle at 50% 25%, rgba(124, 92, 255, 0.08), transparent 65%); }
+.aurora i { position: absolute; border-radius: 50%; filter: blur(115px); opacity: 0.45; }
+.aurora i:nth-child(1) { width: 620px; height: 620px; background: var(--v); top: -180px; left: -120px; animation: drift1 18s ease-in-out infinite; }
+.aurora i:nth-child(2) { width: 560px; height: 560px; background: var(--p); top: 18%; right: -160px; opacity: 0.34; animation: drift2 22s ease-in-out infinite; }
+.aurora i:nth-child(3) { width: 520px; height: 520px; background: var(--b); bottom: -200px; left: 28%; opacity: 0.32; animation: drift1 26s ease-in-out infinite reverse; }
+.aurora i:nth-child(4) { width: 340px; height: 340px; background: var(--a); bottom: 10%; right: 12%; opacity: 0.16; animation: drift2 20s ease-in-out infinite; }
+@keyframes drift1 { 50% { transform: translate(110px, 80px) scale(1.12); } }
+@keyframes drift2 { 50% { transform: translate(-100px, 65px) scale(0.92); } }
+
+.gridbg {
+  position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 35%, transparent 85%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 35%, transparent 85%);
+}
+
+#curtain {
+  position: fixed; inset: 0; z-index: 700; pointer-events: none;
+  transform: translateY(100%); opacity: 0;
+  background: linear-gradient(135deg, #120e28 0%, #261645 48%, #3c1538 100%);
+  border-top: 2px solid rgba(255, 95, 162, 0.55);
+  display: flex; align-items: center; justify-content: center;
+}
+#curtain.wipe-in { animation: curtainIn 0.35s cubic-bezier(0.77, 0, 0.18, 1) forwards; }
+#curtain.wipe-out { animation: curtainOut 0.35s cubic-bezier(0.77, 0, 0.18, 1) forwards; }
+@keyframes curtainIn { 0% { transform: translateY(100%); opacity: 0.7; } 100% { transform: translateY(0%); opacity: 1; } }
+@keyframes curtainOut { 0% { transform: translateY(0%); opacity: 1; } 100% { transform: translateY(-100%); opacity: 0.7; } }
+
+#audit-processing {
+  position: fixed; inset: 0; z-index: 650;
+  background: rgba(7, 6, 13, 0.88);
+  backdrop-filter: blur(22px);
+  display: none; align-items: center; justify-content: center; padding: 24px;
+}
+#audit-processing.active { display: flex; }
+.scan-beam {
+  position: absolute; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, transparent, var(--v), var(--p), var(--a), transparent);
+  box-shadow: 0 0 28px var(--v), 0 0 60px var(--p);
+  animation: beamSweep 2.2s ease-in-out infinite;
+}
+@keyframes beamSweep { 0% { top: 6%; } 50% { top: 94%; } 100% { top: 6%; } }
+
+#nav {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 400;
+  width: min(1240px, calc(100% - 24px)); padding: 10px 14px; border-radius: 22px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: rgba(14, 12, 26, 0.68); border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(24px); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+@media (max-width: 767px) {
+  #nav { top: auto; bottom: 12px; width: calc(100% - 16px); padding: 8px 10px; border-radius: 24px; }
+  .desktop-only-brand, .desktop-only-user { display: none !important; }
+}
+.logo-mark {
+  width: 36px; height: 36px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--v), var(--p));
+  display: flex; align-items: center; justify-content: center; color: #fff;
+  box-shadow: 0 8px 24px rgba(124, 92, 255, 0.45);
+}
+.nav-pill-wrap {
+  position: relative; display: flex; align-items: center; gap: 2px;
+  padding: 4px; border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07);
+}
+#nav-slider {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--v), #9b5cff 55%, var(--p));
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), width 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 0; pointer-events: none;
+}
+.navbtn {
+  position: relative; z-index: 1; padding: 8px 13px; border-radius: 12px;
+  font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px;
+  color: #a8a4c2; transition: color 0.22s ease; white-space: nowrap;
+}
+.navbtn:hover, .navbtn.act { color: #ffffff; }
+
+#spa-viewport { position: relative; width: 100%; height: 100vh; overflow: hidden; }
+.page-view {
+  position: fixed; inset: 0; width: 100%; height: 100vh;
+  padding: 84px 24px 24px; display: none; flex-direction: column;
+  justify-content: center; overflow: hidden; z-index: 10;
+}
+@media (max-width: 767px) {
+  .page-view { padding: 18px 14px 86px; overflow-y: auto; justify-content: flex-start; }
+}
+.page-view.active { display: flex; }
+
+.card {
+  position: relative; border-radius: 26px; background: var(--glass);
+  border: 1px solid var(--border); backdrop-filter: blur(22px);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.45); overflow: hidden;
+}
+.pill-badge {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px;
+  border-radius: 999px; font-size: 12px; font-weight: 600; color: #cfc8ff;
+  background: rgba(124, 92, 255, 0.14); border: 1px solid rgba(124, 92, 255, 0.35);
+}
+.pill-badge b { width: 7px; height: 7px; border-radius: 50%; background: #3df5a8; box-shadow: 0 0 12px #3df5a8; }
+.grad {
+  background: linear-gradient(100deg, #fff 0%, #c9b8ff 32%, var(--p) 68%, var(--a) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.btn-p {
+  padding: 13px 24px; border-radius: 16px; font-weight: 700; font-size: 13.5px; color: #fff;
+  background: linear-gradient(135deg, var(--v), #9b5cff 55%, var(--p));
+  box-shadow: 0 14px 38px rgba(124, 92, 255, 0.45); cursor: pointer;
+}
+.btn-g {
+  padding: 13px 22px; border-radius: 16px; font-weight: 600; font-size: 13.5px; color: #e7e5f2;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); cursor: pointer;
+}
+.dropzone {
+  border-radius: 20px; padding: 16px; background: rgba(255, 255, 255, 0.03);
+  border: 1.5px dashed rgba(255, 255, 255, 0.18);
+}
+input[type=file] { font-size: 12px; color: #b5b0cf; width: 100%; }
+input[type=file]::file-selector-button {
+  margin-right: 12px; padding: 8px 14px; border: 0; border-radius: 11px;
+  font-weight: 700; font-size: 11.5px; color: #fff;
+  background: linear-gradient(135deg, var(--v), var(--p)); cursor: pointer;
+}
+.inner-scroll { overflow-y: auto; }
+.inner-scroll-x { overflow: auto; }
+.bnum {
+  font-family: 'Sora', sans-serif; font-weight: 800; font-size: 2.4rem; line-height: 1;
+  background: linear-gradient(135deg, var(--v), var(--p), var(--a));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+@media print {
+  body { background: #fff !important; color: #111 !important; overflow: visible !important; }
+  #nav, #auth-gate, #curtain, #audit-processing, .aurora, .gridbg, .no-print, #ui-cd, #ui-cr, #ui-three, #ui-ticker, .ui-chip { display: none !important; }
+  #spa-viewport, .page-view.active { position: static !important; height: auto !important; padding: 0 !important; display: block !important; overflow: visible !important; }
+  .card { background: #fff !important; color: #111 !important; border: 1px solid #ccc !important; box-shadow: none !important; max-height: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- STRICT ACCOUNT GATE -->
+<div id="auth-gate">
+  <div class="card max-w-md w-full p-7 border border-violet-500/40">
+    <div class="text-center mb-5">
+      <div class="logo-mark !w-12 !h-12 !rounded-2xl mx-auto mb-3 text-lg">
+        <i class="fa-solid fa-shield-halved"></i>
+      </div>
+      <h2 id="auth-title" class="font-display text-xl font-extrabold text-white">Sign In to CertiVerify AI</h2>
+      <p id="auth-sub" class="text-xs text-slate-400 mt-1">Sign in with your account or create a new account first.</p>
+    </div>
+
+    <div class="grid grid-cols-3 gap-1 bg-white/[.04] p-1 rounded-2xl mb-5 border border-white/10 text-xs font-semibold">
+      <button type="button" id="tab-auth-login" onclick="switchAuthTab('login')" class="py-2 rounded-xl bg-gradient-to-r from-violet-600 to-pink-500 text-white">Sign In</button>
+      <button type="button" id="tab-auth-register" onclick="switchAuthTab('register')" class="py-2 rounded-xl text-slate-400 hover:text-white">Create Account</button>
+      <button type="button" id="tab-auth-forgot" onclick="switchAuthTab('forgot')" class="py-2 rounded-xl text-slate-400 hover:text-white">Gmail OTP</button>
+    </div>
+
+    <!-- 1. SIGN IN FORM -->
+    <form id="form-login" onsubmit="handleLogin(event)" class="space-y-4">
+      <div>
+        <label class="block text-[11px] font-semibold uppercase text-violet-300 mb-1">Username or Gmail *</label>
+        <input type="text" id="login-identifier" required placeholder="your_username or yourname@gmail.com" class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-white/[.05] border border-white/15 text-white outline-none focus:border-violet-400">
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold uppercase text-violet-300 mb-1">Password *</label>
+        <input type="password" id="login-password" required placeholder="••••••••" class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-white/[.05] border border-white/15 text-white outline-none focus:border-violet-400">
+      </div>
+      <button type="submit" id="login-btn" class="btn-p w-full !py-3 text-xs uppercase tracking-wider">Sign In &amp; Load Saved Progress</button>
+      <p class="text-[11px] text-center text-slate-400">
+        New here? <button type="button" onclick="switchAuthTab('register')" class="text-violet-300 underline font-semibold">Create an account</button> ·
+        <button type="button" onclick="switchAuthTab('forgot')" class="text-pink-300 underline font-semibold">Forgot password?</button>
+      </p>
+    </form>
+
+    <!-- 2. CREATE ACCOUNT FORM -->
+    <form id="form-register" onsubmit="handleRegister(event)" class="space-y-3.5 hidden">
+      <div>
+        <label class="block text-[11px] font-semibold uppercase text-violet-300 mb-1">Username *</label>
+        <input type="text" id="reg-username" required placeholder="rakshith_qa" class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-white/[.05] border border-white/15 text-white outline-none focus:border-violet-400">
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold uppercase text-violet-300 mb-1">Full Name *</label>
+        <input type="text" id="reg-name" required placeholder="Rakshith Gowda BS" class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-white/[.05] border border-white/15 text-white outline-none focus:border-violet-400">
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold uppercase text-violet-300 mb-1">Gmail / Email Address *</label>
+        <input type="email" id="reg-email" required placeholder="yourname@gmail.com" class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-white/[.05] border border-white/15 text-white outline-none focus:border-violet-400">
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold uppercase text-violet-300 mb-1">Company / Institution *</label>
+        <input type="text" id="reg-company" required placeholder="DSATM / Enterprise" class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-white/[.05] border border-white/15 text-white outline-none focus:border-violet-400">
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold uppercase text-violet-300 mb-1">Create Password *</label>
+        <input type="password" id="reg-password" required minlength="6" placeholder="At least 6 characters" class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-white/[.05] border border-white/15 text-white outline-none focus:border-violet-400">
+      </div>
+      <button type="submit" id="reg-btn" class="btn-p w-full !py-3 text-xs uppercase tracking-wider">Create Account &amp; Store Credentials</button>
+    </form>
+
+    <!-- 3. FORGOT PASSWORD VIA GMAIL OTP -->
+    <div id="form-forgot" class="space-y-4 hidden">
+      <div>
+        <label class="block text-[11px] font-semibold uppercase text-violet-300 mb-1">Registered Gmail Address *</label>
+        <div class="flex gap-2">
+          <input type="email" id="otp-email" required placeholder="yourname@gmail.com" class="flex-1 text-xs px-3.5 py-2.5 rounded-xl bg-white/[.05] border border-white/15 text-white outline-none focus:border-violet-400">
+          <button type="button" id="send-otp-btn" onclick="handleSendOtp()" class="btn-g !py-2 !px-3.5 text-xs shrink-0">Send OTP</button>
+        </div>
+      </div>
+
+      <form onsubmit="handleResetPassword(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-[11px] font-semibold uppercase text-violet-300 mb-1">6-Digit Gmail OTP *</label>
+          <input type="text" id="otp-code" required maxlength="6" placeholder="123456" class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-white/[.05] border border-white/15 text-white outline-none focus:border-violet-400">
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold uppercase text-violet-300 mb-1">New Password *</label>
+          <input type="password" id="otp-new-password" required minlength="6" placeholder="New password (min 6 chars)" class="w-full text-xs px-3.5 py-2.5 rounded-xl bg-white/[.05] border border-white/15 text-white outline-none focus:border-violet-400">
+        </div>
+        <button type="submit" id="reset-pass-btn" class="btn-p w-full !py-3 text-xs uppercase tracking-wider">Verify OTP &amp; Change Password</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Page Transition Curtain -->
+<div id="curtain" aria-hidden="true">
+  <div class="flex items-center gap-3 text-white font-display font-bold tracking-tight text-lg">
+    <span class="w-2.5 h-2.5 rounded-full bg-pink-400 animate-ping"></span>
+    <span id="curtain-label">CertiVerify AI</span>
+  </div>
+</div>
+
+<!-- Full-screen Upload & Audit Processing State -->
+<div id="audit-processing" aria-live="polite">
+  <div class="scan-beam"></div>
+  <div class="card max-w-md w-full p-8 text-center border border-violet-500/40">
+    <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-gradient-to-tr from-violet-600 via-pink-500 to-amber-400 flex items-center justify-center text-white text-2xl shadow-lg animate-pulse">
+      <i class="fa-solid fa-microchip"></i>
+    </div>
+    <h3 class="font-display text-xl font-bold text-white">Running 5-Pillar Audit</h3>
+    <p id="proc-step-text" class="text-sm text-violet-300 font-medium mt-2">Extracting parameters</p>
+    <div class="mt-6 space-y-2 text-left text-xs">
+      <div class="flex items-center gap-2.5 text-white font-medium"><i class="fa-solid fa-circle-notch fa-spin text-violet-400"></i><span>Extracting parameters</span></div>
+      <div class="flex items-center gap-2.5 text-slate-400"><i class="fa-regular fa-circle"></i><span>Validating against USP / ICH Q3D</span></div>
+      <div class="flex items-center gap-2.5 text-slate-400"><i class="fa-regular fa-circle"></i><span>Cross-checking PO</span></div>
+      <div class="flex items-center gap-2.5 text-slate-400"><i class="fa-regular fa-circle"></i><span>Sealing with SHA-256</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="aurora"><i></i><i></i><i></i><i></i></div>
+<div class="gridbg"></div>
+
+<!-- Persistent Floating Navigation -->
+<header id="nav">
+  <a href="#/home" class="desktop-only-brand flex items-center gap-3 shrink-0">
+    <div class="logo-mark"><i class="fa-solid fa-shield-halved text-sm"></i></div>
+    <div class="leading-tight">
+      <span class="font-display font-bold text-[15px] text-white tracking-tight block">CertiVerify<span class="text-violet-400">.ai</span></span>
+      <span class="text-[10px] text-slate-400 font-medium block">Compliance Suite</span>
+    </div>
+  </a>
+
+  <nav class="nav-pill-wrap mx-auto md:mx-0 overflow-x-auto max-w-full" aria-label="Primary Navigation">
+    <div id="nav-slider"></div>
+    <button type="button" data-route="home" onclick="navigateTo('home')" class="navbtn act"><i class="fa-solid fa-house"></i><span>Home</span></button>
+    <button type="button" data-route="upload" onclick="navigateTo('upload')" class="navbtn"><i class="fa-solid fa-file-arrow-up"></i><span>Upload</span></button>
+    <button type="button" data-route="ledger" onclick="navigateTo('ledger')" class="navbtn"><i class="fa-solid fa-table-list"></i><span>Ledger</span></button>
+    <button type="button" data-route="trail" onclick="navigateTo('trail')" class="navbtn"><i class="fa-solid fa-clock-rotate-left"></i><span>Audit Trail</span></button>
+    <button type="button" data-route="framework" onclick="navigateTo('framework')" class="navbtn"><i class="fa-solid fa-cubes"></i><span>Framework</span></button>
+    <button type="button" onclick="logout()" title="Sign Out" aria-label="Sign Out" class="navbtn md:hidden text-rose-300"><i class="fa-solid fa-right-from-bracket"></i></button>
+  </nav>
+
+  <div class="desktop-only-user flex items-center gap-2.5 shrink-0">
+    <button type="button" id="install-app-btn" onclick="triggerPwaInstall()" class="hidden text-xs px-3.5 py-2 rounded-xl border border-violet-500/40 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25 transition font-semibold inline-flex items-center gap-1.5">
+      <i class="fa-solid fa-mobile-screen-button"></i>
+      <span>Install App</span>
+    </button>
+    <span class="flex items-center gap-2 text-xs px-3 py-2 rounded-xl bg-white/[.05] border border-white/10 text-slate-200 font-medium">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span id="user-chip-label">Not Signed In</span>
+    </span>
+    <button type="button" onclick="logout()" class="text-xs px-3.5 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 transition font-semibold">Sign Out</button>
+  </div>
+</header>
+
+<!-- SPA PAGES -->
+<div id="spa-viewport">
+
+  <!-- 1. HOME PAGE -->
+  <section id="page-home" class="page-view active">
+    <div class="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <div class="lg:col-span-7 space-y-5">
+        <span class="pill-badge"><b></b>FDA 21 CFR Part 11 · USP · EP · ICH Q3D</span>
+        <h1 class="font-display text-4xl sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.05] text-white">
+          Certify every batch <span class="grad">before it ships.</span>
+        </h1>
+        <p class="text-base sm:text-lg text-slate-300/90 max-w-xl leading-relaxed">
+          Upload Certificates of Analysis and Purchase Orders to verify specifications, detect batch anomalies, and seal every decision with SHA-256.
+        </p>
+        <div class="flex flex-wrap items-center gap-3.5 pt-2">
+          <button type="button" onclick="navigateTo('upload')" class="btn-p inline-flex items-center gap-2">
+            <i class="fa-solid fa-file-arrow-up text-xs"></i>
+            <span>Upload &amp; Audit</span>
+          </button>
+          <button type="button" onclick="navigateTo('framework')" class="btn-g inline-flex items-center gap-2">
+            <span>How it works</span>
+          </button>
+          <button type="button" id="hero-install-btn" onclick="triggerPwaInstall()" class="hidden btn-g inline-flex items-center gap-2 border-violet-500/40 text-violet-200">
+            <i class="fa-solid fa-download text-xs"></i>
+            <span>Install Mobile App</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-3 gap-3 pt-4 max-w-lg">
+          <div class="card p-3.5 rounded-2xl"><div class="bnum text-2xl">5</div><p class="text-[11px] text-slate-400 mt-0.5">Audit pillars</p></div>
+          <div class="card p-3.5 rounded-2xl"><div class="bnum text-2xl">256</div><p class="text-[11px] text-slate-400 mt-0.5">SHA-256 seal</p></div>
+          <div class="card p-3.5 rounded-2xl"><div class="bnum text-2xl">Part 11</div><p class="text-[11px] text-slate-400 mt-0.5">Audit trail</p></div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5">
+        <div class="card p-6 border border-white/15">
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-xs font-bold text-white">Amoxicillin API</span>
+            <span class="text-[10px] font-semibold uppercase tracking-widest px-2.5 py-1 rounded-full bg-white/[.06] text-slate-300 border border-white/10">Sample preview</span>
+          </div>
+          <p class="text-xs text-slate-400 mb-4">Confidence Score: <strong class="text-white">96%</strong> &bull; Status: <span class="text-emerald-300 font-semibold">COMPLIANT</span></p>
+          <div class="space-y-2.5 text-xs text-slate-300">
+            <div class="flex justify-between"><span>USP Assay Threshold</span><span>99.4%</span></div>
+            <div class="flex justify-between"><span>ICH Q3D Heavy Metals</span><span>Low Risk</span></div>
+            <div class="flex justify-between"><span>PO Cross-Match</span><span>Verified</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. UPLOAD PAGE -->
+  <section id="page-upload" class="page-view">
+    <div class="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <div class="lg:col-span-7 card p-6 sm:p-7 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-5">
+            <div>
+              <span class="pill-badge text-[11px]">Dedicated Upload Workspace</span>
+              <h2 class="font-display text-2xl font-bold text-white mt-2">Upload Batch Dossier</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="loadDemoSampleAudit()" class="btn-g !py-1.5 !px-3 text-xs inline-flex items-center gap-1.5 border-violet-500/40 text-violet-200">
+                <i class="fa-solid fa-flask-vial text-[11px]"></i>
+                <span>Sample Demo</span>
+              </button>
+              <button type="button" onclick="navigateTo('home')" class="btn-g !py-1.5 !px-3.5 text-xs inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-arrow-left text-[11px]"></i>
+                <span>Home</span>
+              </button>
+            </div>
+          </div>
+
+          <form id="audit-form" onsubmit="handleAudit(event)" class="space-y-4">
+            <div class="dropzone">
+              <label for="coa-file" class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-200 mb-2">
+                <span><i class="fa-solid fa-file-pdf text-pink-400 mr-2"></i>Certificate of Analysis (CoA PDF) *</span>
+                <span class="text-[11px] text-violet-300 font-normal normal-case">Required</span>
+              </label>
+              <input type="file" id="coa-file" accept=".pdf" required>
+            </div>
+
+            <div class="dropzone">
+              <label for="po-file" class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-200 mb-2">
+                <span><i class="fa-solid fa-file-invoice text-violet-400 mr-2"></i>Purchase Order / Spec Sheet</span>
+                <span class="text-[11px] text-slate-400 font-normal normal-case">Optional</span>
+              </label>
+              <input type="file" id="po-file" accept=".pdf">
+            </div>
+
+            <button type="submit" id="submit-btn" class="btn-p w-full flex items-center justify-center gap-2.5 uppercase tracking-wider text-xs mt-2">
+              <i class="fa-solid fa-bolt"></i>
+              <span id="btn-text">Execute 5-Pillar Research AI Audit</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 card p-6 flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-4 shrink-0">
+          <div class="min-w-0">
+            <h3 class="font-display text-base font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-clock-rotate-left text-violet-400"></i>
+              <span>Recent Batches</span>
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5 truncate">Select to view or delete history</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-violet-500/15 text-violet-200 border border-violet-500/30">
+              <span id="ledger-count">0</span>
+            </span>
+            <button type="button" onclick="loadLedger()" title="Refresh recent batches" class="w-8 h-8 rounded-xl bg-white/[.05] border border-white/10 text-slate-300 hover:text-white flex items-center justify-center transition">
+              <i class="fa-solid fa-rotate text-xs"></i>
+            </button>
+            <button type="button" onclick="clearAllHistory()" title="Clear all batch history" class="px-2.5 h-8 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-[11px] font-semibold inline-flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-trash-can text-[11px]"></i>
+              <span>Clear All</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="ledger-list" class="inner-scroll space-y-2.5 flex-1 max-h-[340px] pr-1">
+          <p class="text-xs text-slate-500 text-center py-10">Loading ledger records...</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. RESULT PAGE -->
+  <section id="page-result" class="page-view">
+    <div id="result-card" class="card max-w-6xl w-full mx-auto p-6 sm:p-7 flex flex-col justify-between max-h-[calc(100vh-112px)]">
+      <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-white/10 shrink-0">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button type="button" onclick="navigateTo('upload')" class="btn-g !py-1.5 !px-3.5 text-xs inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-arrow-left text-[11px]"></i>
+              <span>Back to Upload</span>
+            </button>
+            <button type="button" onclick="window.print()" class="btn-g !py-1.5 !px-3.5 text-xs inline-flex items-center gap-1.5 border-violet-500/40 text-violet-200">
+              <i class="fa-solid fa-print text-[11px]"></i>
+              <span>Print / Save PDF</span>
+            </button>
+            <button type="button" onclick="verifyCurrentDossierHash()" class="btn-g !py-1.5 !px-3.5 text-xs inline-flex items-center gap-1.5 border-emerald-500/30 text-emerald-300">
+              <i class="fa-solid fa-shield-check text-[11px]"></i>
+              <span>Verify Seal</span>
+            </button>
+            <span id="res-engine" class="text-[11px] font-semibold px-3 py-1 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">CertiVerify 5-Pillar Engine</span>
+          </div>
+          <h2 id="res-title" class="font-display text-xl sm:text-2xl font-extrabold text-white mt-2.5 truncate">Batch Audit Report</h2>
+          <p id="res-supplier" class="text-xs text-slate-400 mt-0.5 truncate">Select or run a batch audit to view detailed verification results.</p>
+        </div>
+
+        <div class="text-right shrink-0">
+          <div id="res-verdict-badge" class="px-3 py-1.5 rounded-xl font-bold text-xs uppercase tracking-wider bg-white/[.05] text-slate-300 border border-white/10">PENDING</div>
+          <p id="res-risk" class="text-[11px] text-slate-400 mt-1.5">Risk Score: -- | Confidence: --</p>
+        </div>
+      </div>
+
+      <div class="inner-scroll space-y-4 py-4 flex-1 pr-1">
+        <div class="p-4 rounded-2xl bg-white/[.035] border border-white/10">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-violet-300 mb-1">Compliance Summary</h3>
+          <p id="res-summary" class="text-sm text-slate-200 leading-relaxed">No audit report loaded yet.</p>
+        </div>
+
+        <div class="rounded-2xl border border-white/10 overflow-hidden">
+          <div class="inner-scroll-x max-h-44">
+            <table class="w-full text-left text-xs min-w-[540px]">
+              <thead class="bg-white/[.05] text-slate-400 uppercase text-[10px] sticky top-0 z-10">
+                <tr>
+                  <th class="p-3">Parameter</th>
+                  <th class="p-3">Specification</th>
+                  <th class="p-3">Result</th>
+                  <th class="p-3">Confidence</th>
+                  <th class="p-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody id="parameters-table-body" class="divide-y divide-white/[.06]">
+                <tr><td colspan="5" class="p-5 text-center text-slate-500">No parameter rows available.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 p-4 rounded-2xl bg-pink-500/[.06] border border-pink-500/25">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-pink-300 mb-1.5">CAPA &amp; Directives</h3>
+            <ul id="res-capa-list" class="list-disc list-inside text-xs sm:text-sm text-slate-200 space-y-1">
+              <li>Awaiting audit output.</li>
+            </ul>
+          </div>
+
+          <div class="lg:col-span-5 p-4 rounded-2xl bg-violet-500/[.06] border border-violet-500/25 no-print">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-violet-300 mb-2">QA E-Signature Sign-Off</h3>
+            <div class="space-y-2">
+              <input type="text" id="esign-reason" placeholder="Reviewer note / release or hold reason..." class="w-full text-xs px-3 py-2 rounded-xl bg-white/[.05] border border-white/15 text-white placeholder-slate-500 outline-none focus:border-violet-400">
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="recordQaDecision('APPROVED')" class="flex-1 py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-xs font-bold transition">Approve</button>
+                <button type="button" onclick="recordQaDecision('HOLD')" class="flex-1 py-2 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs font-bold transition">Hold / Reject</button>
+              </div>
+              <p id="esign-status" class="text-[11px] text-slate-400">No QA signature recorded yet.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 shrink-0">
+        <span id="res-hash" class="truncate max-w-full sm:max-w-[75%]">SHA-256: --</span>
+        <span class="font-semibold text-violet-300">21 CFR Part 11</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. LEDGER PAGE -->
+  <section id="page-ledger" class="page-view">
+    <div class="card max-w-6xl w-full mx-auto p-6 sm:p-7 flex flex-col max-h-[calc(100vh-112px)]">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10 shrink-0">
+        <div>
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-white flex items-center gap-2.5">
+            <span>Batch Ledger</span>
+            <span id="full-ledger-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-500/30">0</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">Click any batch row to open its full result, export CSV, or delete records.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="search" id="ledger-search" oninput="filterLedgerTable()" placeholder="Filter batch, material, supplier..." class="text-xs px-3 py-2 rounded-xl bg-white/[.05] border border-white/10 text-white placeholder-slate-500 focus:border-violet-400 outline-none w-44 sm:w-56">
+          <button type="button" onclick="exportLedgerCsv()" class="btn-g !py-2 !px-3.5 text-xs inline-flex items-center gap-1.5 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/15">
+            <i class="fa-solid fa-file-csv"></i>
+            <span>Export CSV</span>
+          </button>
+          <button type="button" onclick="loadFullLedger()" class="btn-g !py-2 !px-3.5 text-xs inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-rotate"></i>
+            <span>Refresh</span>
+          </button>
+          <button type="button" onclick="clearAllHistory()" class="btn-g !py-2 !px-3.5 text-xs inline-flex items-center gap-1.5 border-rose-500/30 text-rose-300 hover:bg-rose-500/15">
+            <i class="fa-solid fa-trash-can"></i>
+            <span>Clear All</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 shrink-0">
+        <div class="p-3 rounded-2xl bg-white/[.03] border border-white/10">
+          <p class="text-[10px] uppercase text-slate-400 font-semibold">Total Batches</p>
+          <p id="kpi-total-batches" class="font-display text-lg font-extrabold text-white mt-0.5">0</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-emerald-500/[.06] border border-emerald-500/20">
+          <p class="text-[10px] uppercase text-emerald-300 font-semibold">Compliant</p>
+          <p id="kpi-compliant-batches" class="font-display text-lg font-extrabold text-emerald-300 mt-0.5">0</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-rose-500/[.06] border border-rose-500/20">
+          <p class="text-[10px] uppercase text-rose-300 font-semibold">Non-Compliant</p>
+          <p id="kpi-rejected-batches" class="font-display text-lg font-extrabold text-rose-300 mt-0.5">0</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-violet-500/[.06] border border-violet-500/20">
+          <p class="text-[10px] uppercase text-violet-300 font-semibold">Audit Events</p>
+          <p id="kpi-audit-events" class="font-display text-lg font-extrabold text-violet-200 mt-0.5">0</p>
+        </div>
+      </div>
+
+      <div class="inner-scroll-x flex-1 mt-4 rounded-2xl border border-white/10">
+        <table class="w-full text-left text-xs min-w-[720px]">
+          <thead class="bg-white/[.05] text-slate-400 uppercase text-[10px] sticky top-0 z-10">
+            <tr>
+              <th class="p-3.5">Batch ID</th>
+              <th class="p-3.5">Material</th>
+              <th class="p-3.5">Supplier</th>
+              <th class="p-3.5">Risk Score</th>
+              <th class="p-3.5">Timestamp</th>
+              <th class="p-3.5 text-right">Status &amp; Action</th>
+            </tr>
+          </thead>
+          <tbody id="full-ledger-tbody" class="divide-y divide-white/[.06]">
+            <tr><td colspan="6" class="p-8 text-center text-slate-500">Loading batch ledger...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. AUDIT TRAIL PAGE -->
+  <section id="page-trail" class="page-view">
+    <div class="card max-w-6xl w-full mx-auto p-6 sm:p-7 flex flex-col max-h-[calc(100vh-112px)]">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/10 shrink-0">
+        <div>
+          <span class="pill-badge text-[11px]">FDA 21 CFR Part 11</span>
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-white mt-1.5">Compliance Audit Trail</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="exportAuditTrailCsv()" class="btn-g !py-2 !px-3.5 text-xs inline-flex items-center gap-1.5 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/15">
+            <i class="fa-solid fa-file-csv"></i>
+            <span>Export CSV</span>
+          </button>
+          <button type="button" onclick="loadAuditTrail()" class="btn-g !py-2 !px-4 text-xs inline-flex items-center gap-2">
+            <i class="fa-solid fa-rotate"></i>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="inner-scroll-x flex-1 mt-4 rounded-2xl border border-white/10">
+        <table class="w-full text-left text-xs min-w-[640px]">
+          <thead class="bg-white/[.05] text-slate-400 uppercase text-[10px] sticky top-0 z-10">
+            <tr>
+              <th class="p-3.5">Log ID</th>
+              <th class="p-3.5">Timestamp</th>
+              <th class="p-3.5">User</th>
+              <th class="p-3.5">Action</th>
+              <th class="p-3.5">Details</th>
+            </tr>
+          </thead>
+          <tbody id="audit-trail-tbody" class="divide-y divide-white/[.06]">
+            <tr><td colspan="5" class="p-8 text-center text-slate-500">Loading audit trail...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. FRAMEWORK PAGE -->
+  <section id="page-framework" class="page-view">
+    <div class="max-w-6xl w-full mx-auto flex flex-col max-h-[calc(100vh-112px)]">
+      <div class="flex flex-wrap items-end justify-between gap-3 mb-4 shrink-0">
+        <div>
+          <span class="pill-badge text-[11px]">Architecture</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white mt-1.5">5-Pillar Compliance <span class="grad">Framework</span></h2>
+        </div>
+        <button type="button" onclick="navigateTo('upload')" class="btn-p !py-2.5 !px-5 text-xs">
+          <span>Upload Dossier</span>
+        </button>
+      </div>
+
+      <div class="inner-scroll grid grid-cols-1 md:grid-cols-6 gap-4 pr-1 pb-2">
+        <div class="card md:col-span-3 p-5">
+          <div class="bnum">01</div>
+          <h3 class="font-display text-base font-bold text-white mt-2">Confidence-Aware Extraction</h3>
+          <p class="text-xs sm:text-sm text-slate-300/90 mt-1.5 leading-relaxed">Parses CoA and PO tables with field-level confidence scoring so uncertain readings are surfaced clearly.</p>
+        </div>
+        <div class="card md:col-span-3 p-5">
+          <div class="bnum">02</div>
+          <h3 class="font-display text-base font-bold text-white mt-2">Context-Aware Validation</h3>
+          <p class="text-xs sm:text-sm text-slate-300/90 mt-1.5 leading-relaxed">Evaluates extracted analytical results against USP, EP, and ICH Q3D specification limits.</p>
+        </div>
+        <div class="card md:col-span-2 p-5">
+          <div class="bnum">03</div>
+          <h3 class="font-display text-base font-bold text-white mt-2">Cross-Document Consistency</h3>
+          <p class="text-xs sm:text-sm text-slate-300/90 mt-1.5 leading-relaxed">Reconciles supplier certificates against purchase order terms to catch discrepancies early.</p>
+        </div>
+        <div class="card md:col-span-2 p-5">
+          <div class="bnum">04</div>
+          <h3 class="font-display text-base font-bold text-white mt-2">Tamper Screening</h3>
+          <p class="text-xs sm:text-sm text-slate-300/90 mt-1.5 leading-relaxed">Generates a SHA-256 cryptographic seal for every dossier to protect record integrity.</p>
+        </div>
+        <div class="card md:col-span-2 p-5">
+          <div class="bnum">05</div>
+          <h3 class="font-display text-base font-bold text-white mt-2">Batch Anomaly Screening</h3>
+          <p class="text-xs sm:text-sm text-slate-300/90 mt-1.5 leading-relaxed">Flags unusual batch deviations and guides corrective and preventive action (CAPA) directives.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+const API_BASE = "https://certiverify-backend-loxl.onrender.com";
+const ROUTES = ["home", "upload", "result", "ledger", "trail", "framework"];
+const ROUTE_LABELS = {
+  home: "Home",
+  upload: "Upload Dossier",
+  result: "Audit Result",
+  ledger: "Batch Ledger",
+  trail: "Audit Trail",
+  framework: "5-Pillar Framework"
+};
+
+let currentRoute = "home";
+let isTransitioning = false;
+let latestLedgerCache = [];
+let latestAuditCache = [];
+let currentResultRecord = null;
+let stepIntervalId = null;
+let deferredInstallPrompt = null;
+let activeUser = null;
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.getRegistrations().then(regs => {
+    regs.forEach(reg => reg.unregister());
+  }).catch(() => {});
+}
+
+function getActorString() {
+  if (!activeUser) return "qa.operator@certiverify.ai";
+  return activeUser.email || `@${activeUser.username}` || "qa.operator@certiverify.ai";
+}
+
+function updateKpis() {
+  const total = latestLedgerCache.length;
+  const compliant = latestLedgerCache.filter(r => r.status === "COMPLIANT" || r.status === "PASS").length;
+  const rejected = total - compliant;
+  const events = latestAuditCache.length;
+
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.innerText = String(val);
+  };
+  setText("kpi-total-batches", total);
+  setText("kpi-compliant-batches", compliant);
+  setText("kpi-rejected-batches", rejected);
+  setText("kpi-audit-events", events);
+}
+
+function downloadCsvFile(filename, headers, rows) {
+  const escapeCell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csvContent = [headers.map(escapeCell).join(","), ...rows.map(r => r.map(escapeCell).join(","))].join("\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.setAttribute("download", filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function exportLedgerCsv() {
+  const headers = ["Batch ID", "Material", "Supplier", "Status", "Verdict", "Risk Score", "Confidence Score", "Timestamp", "SHA-256"];
+  const rows = latestLedgerCache.map(r => [
+    r.batch_id, r.material_name, r.supplier, r.status, r.verdict, r.risk_score, r.confidence_score, r.timestamp, r.sha256_hash
+  ]);
+  downloadCsvFile("certiverify_batch_ledger.csv", headers, rows);
+}
+
+function exportAuditTrailCsv() {
+  const headers = ["Log ID", "Timestamp", "User", "Action", "Details"];
+  const rows = latestAuditCache.map(l => [l.id, l.timestamp, l.user, l.action, l.details]);
+  downloadCsvFile("certiverify_audit_trail.csv", headers, rows);
+}
+
+function loadDemoSampleAudit() {
+  const demo = {
+    batch_id: "BATCH-DEMO-9042",
+    filename: "amoxicillin_trihydrate_coa_demo.pdf",
+    material_name: "Amoxicillin Trihydrate API",
+    supplier: "Apex Pharma APIs Ltd.",
+    timestamp: new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC",
+    status: "COMPLIANT",
+    overall_status: "COMPLIANT",
+    verdict: "APPROVED FOR PRODUCTION RELEASE",
+    risk_score: 6,
+    confidence_score: 99.4,
+    ai_engine: "CertiVerify Demo Mode",
+    summary: "Sample CoA dossier verified against USP Amoxicillin monograph, ICH Q3D heavy metal limits, and Purchase Order PO-7781.",
+    parameters: [
+      { parameter: "Assay / Purity (HPLC)", specification: ">= 98.0% (USP)", result: "99.35%", status: "PASS", confidence: "99.7%" },
+      { parameter: "Heavy Metals (Lead / Pb)", specification: "<= 5.0 ppm (ICH Q3D)", result: "0.85 ppm", status: "PASS", confidence: "99.2%" },
+      { parameter: "Moisture / LOD", specification: "<= 1.0% (EP)", result: "0.42%", status: "PASS", confidence: "99.0%" },
+      { parameter: "pH Value", specification: "5.5 - 7.5", result: "6.4", status: "PASS", confidence: "99.6%" }
+    ],
+    deviations: [],
+    capa_recommendations: [
+      "Sample demo dossier — no live backend write performed.",
+      "Archive SHA-256 seal with batch release record prior to dispensing."
+    ],
+    sha256_hash: "8f4b2c9e1a7d6053c2e9b4a1f0d8c7b6a5e4d3c2b1a09f8e7d6c5b4a3f2e1d0c"
+  };
+  renderAuditResult(demo);
+  navigateTo("result");
+}
+
+function verifyCurrentDossierHash() {
+  const hash = (currentResultRecord && currentResultRecord.sha256_hash) || "";
+  const valid = /^[0-9a-fA-F]{64}$/.test(hash);
+  alert(valid
+    ? `SHA-256 Seal Validated (256-bit hex digest present):\n${hash}`
+    : "No valid 64-character SHA-256 hash found on this dossier.");
+}
+
+function recordQaDecision(decision) {
+  if (!currentResultRecord) return alert("Load or run a batch audit first.");
+  const reasonInput = document.getElementById("esign-reason");
+  const statusEl = document.getElementById("esign-status");
+  const reason = (reasonInput && reasonInput.value.trim()) || (decision === "APPROVED" ? "Verified against pharmacopeia specs." : "Held pending QA investigation.");
+  const signer = activeUser ? `${activeUser.name} (@${activeUser.username})` : getActorString();
+  const stamp = new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC";
+
+  const entry = { decision, signer, reason, stamp, batch_id: currentResultRecord.batch_id };
+  const key = `certiverify_esign_${currentResultRecord.batch_id}`;
+  try { localStorage.setItem(key, JSON.stringify(entry)); } catch {}
+
+  if (statusEl) {
+    statusEl.innerText = `${decision} by ${signer} at ${stamp} — "${reason}"`;
+    statusEl.className = decision === "APPROVED" ? "text-[11px] text-emerald-300 font-semibold" : "text-[11px] text-rose-300 font-semibold";
+  }
+  if (reasonInput) reasonInput.value = "";
+}
+
+function syncEsignBoxForBatch(batchId) {
+  const statusEl = document.getElementById("esign-status");
+  if (!statusEl) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(`certiverify_esign_${batchId}`) || "null");
+    if (saved) {
+      statusEl.innerText = `${saved.decision} by ${saved.signer} at ${saved.stamp} — "${saved.reason}"`;
+      statusEl.className = saved.decision === "APPROVED" ? "text-[11px] text-emerald-300 font-semibold" : "text-[11px] text-rose-300 font-semibold";
+      return;
+    }
+  } catch {}
+  statusEl.innerText = "No QA signature recorded yet.";
+  statusEl.className = "text-[11px] text-slate-400";
+}
+
+function getProgressStorageKey(user) {
+  const keyPart = (user && (user.username || user.email)) || "guest";
+  return `certiverify_progress_${keyPart}`;
+}
+
+function saveUserProgress(extra = {}) {
+  if (!activeUser) return;
+  const key = getProgressStorageKey(activeUser);
+  let existing = {};
+  try { existing = JSON.parse(localStorage.getItem(key) || "{}"); } catch {}
+  localStorage.setItem(key, JSON.stringify({
+    ...existing,
+    lastRoute: currentRoute,
+    updatedAt: new Date().toISOString(),
+    ...extra,
+  }));
+}
+
+function restoreUserProgress() {
+  if (!activeUser) return;
+  const key = getProgressStorageKey(activeUser);
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || "{}");
+    if (saved.lastResult) renderAuditResult(saved.lastResult, false);
+    if (saved.lastRoute && ROUTES.includes(saved.lastRoute)) navigateTo(saved.lastRoute);
+  } catch {}
+}
+
+function switchAuthTab(tab) {
+  ["login", "register", "forgot"].forEach(t => {
+    const form = document.getElementById(`form-${t}`);
+    const btn = document.getElementById(`tab-auth-${t}`);
+    if (form) form.classList.toggle("hidden", t !== tab);
+    if (btn) {
+      btn.className = t === tab
+        ? "py-2 rounded-xl bg-gradient-to-r from-violet-600 to-pink-500 text-white"
+        : "py-2 rounded-xl text-slate-400 hover:text-white";
+    }
+  });
+  const title = document.getElementById("auth-title");
+  const sub = document.getElementById("auth-sub");
+  if (tab === "login") {
+    title.innerText = "Sign In to CertiVerify AI";
+    sub.innerText = "Enter your registered username or Gmail and password.";
+  } else if (tab === "register") {
+    title.innerText = "Create Your Account";
+    sub.innerText = "Create a username, Gmail, and password before signing in.";
+  } else {
+    title.innerText = "Reset Password via Gmail OTP";
+    sub.innerText = "Enter your Gmail to receive a 6-digit OTP and set a new password.";
+  }
+}
+
+function unlockWorkspaceForUser(user, token) {
+  activeUser = user;
+  localStorage.setItem("certi_user", JSON.stringify(user));
+  if (token) localStorage.setItem("certi_token", token);
+  document.getElementById("user-chip-label").innerText = `${user.name} (@${user.username})`;
+  document.getElementById("auth-gate").classList.add("unlocked");
+  loadLedger();
+  loadAuditTrail();
+  restoreUserProgress();
+}
+
+function enforceAuthGate() {
+  const savedUser = localStorage.getItem("certi_user");
+  const savedToken = localStorage.getItem("certi_token");
+  if (!savedUser || !savedToken) {
+    activeUser = null;
+    document.getElementById("user-chip-label").innerText = "Not Signed In";
+    document.getElementById("auth-gate").classList.remove("unlocked");
+    switchAuthTab("login");
+    return false;
+  }
+  try {
+    const parsed = JSON.parse(savedUser);
+    if (!parsed || !parsed.email || !parsed.username) throw new Error("Incomplete profile");
+    activeUser = parsed;
+    document.getElementById("user-chip-label").innerText = `${parsed.name} (@${parsed.username})`;
+    document.getElementById("auth-gate").classList.add("unlocked");
+    return true;
+  } catch {
+    localStorage.removeItem("certi_user");
+    localStorage.removeItem("certi_token");
+    activeUser = null;
+    document.getElementById("auth-gate").classList.remove("unlocked");
+    switchAuthTab("login");
+    return false;
+  }
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const username = document.getElementById("reg-username").value.trim().toLowerCase();
+  const name = document.getElementById("reg-name").value.trim();
+  const email = document.getElementById("reg-email").value.trim().toLowerCase();
+  const company = document.getElementById("reg-company").value.trim();
+  const password = document.getElementById("reg-password").value;
+  const btn = document.getElementById("reg-btn");
+
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, name, email, password, company_or_college: company })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Could not create account.");
+
+    alert("Account created! Now sign in with your username/Gmail and password.");
+    document.getElementById("login-identifier").value = username;
+    document.getElementById("login-password").value = "";
+    switchAuthTab("login");
+  } catch (err) {
+    alert("Registration Error: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const identifier = document.getElementById("login-identifier").value.trim().toLowerCase();
+  const password = document.getElementById("login-password").value;
+  const btn = document.getElementById("login-btn");
+
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier, password })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Invalid credentials.");
+
+    document.getElementById("login-password").value = "";
+    unlockWorkspaceForUser(data.user, data.token);
+  } catch (err) {
+    alert("Login Denied: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function handleSendOtp() {
+  const email = (document.getElementById("otp-email").value || "").trim().toLowerCase();
+  if (!email) return alert("Enter your registered Gmail address first.");
+  const btn = document.getElementById("send-otp-btn");
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/auth/send-otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Failed to send OTP.");
+    alert(data.message || "OTP sent to your Gmail.");
+  } catch (err) {
+    alert("OTP Error: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function handleResetPassword(e) {
+  e.preventDefault();
+  const email = (document.getElementById("otp-email").value || "").trim().toLowerCase();
+  const otp = document.getElementById("otp-code").value.trim();
+  const newPassword = document.getElementById("otp-new-password").value;
+  const btn = document.getElementById("reset-pass-btn");
+
+  if (!email) return alert("Please enter your Gmail address above and send OTP first.");
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/auth/reset-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, otp, new_password: newPassword })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Password reset failed.");
+
+    alert(data.message || "Password changed successfully! Sign in with your new password.");
+    document.getElementById("otp-code").value = "";
+    document.getElementById("otp-new-password").value = "";
+    document.getElementById("login-identifier").value = email;
+    document.getElementById("login-password").value = "";
+    switchAuthTab("login");
+  } catch (err) {
+    alert("Reset Error: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function logout() {
+  saveUserProgress();
+  localStorage.removeItem("certi_user");
+  localStorage.removeItem("certi_token");
+  activeUser = null;
+  document.getElementById("user-chip-label").innerText = "Not Signed In";
+  document.getElementById("login-password").value = "";
+  document.getElementById("auth-gate").classList.remove("unlocked");
+  switchAuthTab("login");
+}
+
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  ["install-app-btn", "hero-install-btn"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("hidden");
+  });
+});
+
+async function triggerPwaInstall() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice.catch(() => {});
+  deferredInstallPrompt = null;
+}
+
+function parseHashRoute() {
+  const raw = (window.location.hash || "#/home").replace(/^#\/?/, "").split("?")[0].toLowerCase();
+  if (raw === "audit") return "upload";
+  return ROUTES.includes(raw) ? raw : "home";
+}
+
+function syncNavIndicator(route) {
+  const slider = document.getElementById("nav-slider");
+  const navWrap = document.querySelector(".nav-pill-wrap");
+  if (!slider || !navWrap) return;
+  const activeKey = route === "result" ? "upload" : route;
+  document.querySelectorAll(".navbtn[data-route]").forEach(btn => {
+    btn.classList.toggle("act", btn.dataset.route === activeKey);
+  });
+  const activeBtn = navWrap.querySelector(`.navbtn[data-route="${activeKey}"]`);
+  if (activeBtn) {
+    const wrapRect = navWrap.getBoundingClientRect();
+    const btnRect = activeBtn.getBoundingClientRect();
+    const leftOffset = btnRect.left - wrapRect.left + navWrap.scrollLeft;
+    slider.style.width = `${btnRect.width}px`;
+    slider.style.transform = `translateX(${leftOffset - 4}px)`;
+  }
+}
+
+function performPageSwitch(targetRoute, animate = true) {
+  if (!ROUTES.includes(targetRoute)) targetRoute = "home";
+  const applyView = () => {
+    ROUTES.forEach(r => {
+      const el = document.getElementById(`page-${r}`);
+      if (el) el.classList.toggle("active", r === targetRoute);
+    });
+    currentRoute = targetRoute;
+    saveUserProgress({ lastRoute: currentRoute });
+    syncNavIndicator(targetRoute);
+    if (activeUser && targetRoute === "ledger") loadFullLedger();
+    if (activeUser && targetRoute === "trail") loadAuditTrail();
+  };
+  if (!animate || targetRoute === currentRoute || isTransitioning) {
+    applyView();
+    return;
+  }
+  isTransitioning = true;
+  const curtain = document.getElementById("curtain");
+  document.getElementById("curtain-label").textContent = ROUTE_LABELS[targetRoute] || "CertiVerify AI";
+  curtain.classList.remove("wipe-in", "wipe-out");
+  void curtain.offsetWidth;
+  curtain.classList.add("wipe-in");
+  setTimeout(() => {
+    applyView();
+    curtain.classList.remove("wipe-in");
+    void curtain.offsetWidth;
+    curtain.classList.add("wipe-out");
+  }, 350);
+  setTimeout(() => {
+    curtain.classList.remove("wipe-out");
+    isTransitioning = false;
+  }, 700);
+}
+
+function navigateTo(route) {
+  const nextHash = `#/${route}`;
+  if (window.location.hash !== nextHash) window.location.hash = nextHash;
+  else performPageSwitch(route, true);
+}
+
+window.addEventListener("hashchange", () => performPageSwitch(parseHashRoute(), true));
+window.addEventListener("resize", () => syncNavIndicator(currentRoute));
+
+function startAuditProcessingAnimation() {
+  const overlay = document.getElementById("audit-processing");
+  const steps = ["Extracting parameters", "Validating against USP / ICH Q3D", "Cross-checking PO", "Sealing with SHA-256"];
+  let idx = 0;
+  if (overlay) overlay.classList.add("active");
+  if (stepIntervalId) clearInterval(stepIntervalId);
+  stepIntervalId = setInterval(() => {
+    idx = (idx + 1) % steps.length;
+    document.getElementById("proc-step-text").textContent = steps[idx];
+  }, 950);
+}
+
+function stopAuditProcessingAnimation() {
+  if (stepIntervalId) clearInterval(stepIntervalId);
+  stepIntervalId = null;
+  document.getElementById("audit-processing").classList.remove("active");
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  performPageSwitch(parseHashRoute(), false);
+  if (enforceAuthGate()) {
+    loadLedger();
+    loadAuditTrail();
+    restoreUserProgress();
+  }
+});
+
+async function handleAudit(event) {
+  event.preventDefault();
+  if (!enforceAuthGate()) return;
+  const coaInput = document.getElementById("coa-file");
+  const poInput = document.getElementById("po-file");
+  const btnText = document.getElementById("btn-text");
+  const submitBtn = document.getElementById("submit-btn");
+  if (!coaInput.files[0]) return alert("Please select a Certificate of Analysis PDF.");
+
+  btnText.innerText = "Executing 5-Pillar Research AI Audit...";
+  submitBtn.disabled = true;
+  startAuditProcessingAnimation();
+
+  const formData = new FormData();
+  formData.append("file", coaInput.files[0]);
+  if (poInput.files[0]) formData.append("po_file", poInput.files[0]);
+  formData.append("actor", getActorString());
+
+  try {
+    const controller = new AbortController(); const tId = setTimeout(() => controller.abort(), 35000); let response; try { response = await fetch(`${API_BASE}/api/v1/extract-coa`, { method: "POST", body: formData, signal: controller.signal }); } finally { clearTimeout(tId); }
+    if (!response.ok) {
+      const errData = await response.json();
+      throw new Error(errData.detail || "Audit execution failed.");
+    }
+    const result = await response.json();
+    renderAuditResult(result);
+    loadLedger();
+    loadAuditTrail();
+    stopAuditProcessingAnimation();
+    navigateTo("result");
+  } catch (err) {
+    stopAuditProcessingAnimation();
+    alert("Audit Error: " + (err.name === "AbortError" ? "Server took too long (>35s). Check Render logs or try again." : err.message));
+  } finally {
+    btnText.innerText = "Execute 5-Pillar Research AI Audit";
+    submitBtn.disabled = false;
+  }
+}
+
+function renderRecentLedgerList(records) {
+  const ledgerList = document.getElementById("ledger-list");
+  const safeList = Array.isArray(records) ? records : [];
+  document.getElementById("ledger-count").innerText = safeList.length;
+  document.getElementById("full-ledger-badge").innerText = safeList.length;
+  updateKpis();
+  if (safeList.length === 0) {
+    ledgerList.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">No batches audited yet.</p>';
+    return;
+  }
+  ledgerList.innerHTML = "";
+  safeList.forEach(r => {
+    const isCompliant = r.status === "COMPLIANT" || r.status === "PASS";
+    const badge = isCompliant ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-rose-500/15 text-rose-300 border-rose-500/30";
+    const div = document.createElement("div");
+    div.className = "p-3.5 rounded-2xl bg-white/[.04] border border-white/10 hover:border-violet-500/50 transition flex justify-between items-center gap-3 cursor-pointer";
+    div.onclick = () => { renderAuditResult(r); navigateTo("result"); };
+    div.innerHTML = `
+      <div class="min-w-0">
+        <p class="text-xs font-bold text-white truncate">${r.batch_id}</p>
+        <p class="text-[11px] text-slate-400 truncate">${r.filename} &bull; ${r.supplier}</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-[10px] px-2.5 py-1 rounded-xl border font-bold ${badge}">${r.status}</span>
+        <button type="button" onclick="deleteSingleHistory('${r.batch_id}', event)" class="w-7 h-7 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 flex items-center justify-center"><i class="fa-solid fa-trash text-[11px]"></i></button>
+      </div>`;
+    ledgerList.appendChild(div);
+  });
+}
+
+async function deleteSingleHistory(batchId, event) {
+  if (event) event.stopPropagation();
+  if (!confirm(`Delete batch ${batchId} from history?`)) return;
+  try {
+    const actorParam = encodeURIComponent(getActorString());
+    const res = await fetch(`${API_BASE}/api/v1/ledger/${encodeURIComponent(batchId)}?actor=${actorParam}`, { method: "DELETE" });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || "Failed to delete batch.");
+    }
+    latestLedgerCache = latestLedgerCache.filter(item => item.batch_id !== batchId);
+    renderRecentLedgerList(latestLedgerCache);
+    filterLedgerTable();
+    loadAuditTrail();
+  } catch (err) {
+    alert("Delete Error: " + err.message);
+  }
+}
+
+async function clearAllHistory() {
+  if (latestLedgerCache.length === 0) return;
+  if (!confirm("Delete ALL batch history records?")) return;
+  try {
+    const actorParam = encodeURIComponent(getActorString());
+    const res = await fetch(`${API_BASE}/api/v1/ledger?actor=${actorParam}`, { method: "DELETE" });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || "Failed to clear all history.");
+    }
+    latestLedgerCache = [];
+    renderRecentLedgerList([]);
+    filterLedgerTable();
+    loadAuditTrail();
+  } catch (err) {
+    alert("Clear History Error: " + err.message);
+  }
+}
+
+async function loadLedger() {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/ledger`);
+    const records = await res.json();
+    latestLedgerCache = Array.isArray(records) ? records : [];
+    renderRecentLedgerList(latestLedgerCache);
+  } catch (err) {
+    console.error("Failed to load ledger:", err);
+  }
+}
+
+function renderFullLedgerRows(records) {
+  const tbody = document.getElementById("full-ledger-tbody");
+  tbody.innerHTML = "";
+  if (!records || records.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="p-8 text-center text-slate-500">No batch records found in database.</td></tr>';
+    return;
+  }
+  records.forEach(r => {
+    const isCompliant = r.status === "COMPLIANT" || r.status === "PASS";
+    const badge = isCompliant ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-rose-500/15 text-rose-300 border-rose-500/30";
+    const tr = document.createElement("tr");
+    tr.className = "hover:bg-white/[.06] transition cursor-pointer";
+    tr.onclick = () => { renderAuditResult(r); navigateTo("result"); };
+    tr.innerHTML = `
+      <td class="p-3.5 font-bold text-white">${r.batch_id}</td>
+      <td class="p-3.5 text-slate-200">${r.material_name}</td>
+      <td class="p-3.5 text-slate-400">${r.supplier}</td>
+      <td class="p-3.5 text-violet-300 font-bold">${r.risk_score}/100</td>
+      <td class="p-3.5 text-slate-400 text-[11px]">${r.timestamp}</td>
+      <td class="p-3.5 text-right">
+        <div class="inline-flex items-center gap-2">
+          <span class="px-3 py-1 rounded-xl border text-[10px] font-bold ${badge}">${r.status}</span>
+          <button type="button" onclick="deleteSingleHistory('${r.batch_id}', event)" class="w-7 h-7 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 inline-flex items-center justify-center"><i class="fa-solid fa-trash text-[11px]"></i></button>
+        </div>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function filterLedgerTable() {
+  const q = (document.getElementById("ledger-search")?.value || "").trim().toLowerCase();
+  if (!q) return renderFullLedgerRows(latestLedgerCache);
+  renderFullLedgerRows(latestLedgerCache.filter(r =>
+    String(r.batch_id || "").toLowerCase().includes(q) ||
+    String(r.material_name || "").toLowerCase().includes(q) ||
+    String(r.supplier || "").toLowerCase().includes(q) ||
+    String(r.status || "").toLowerCase().includes(q)
+  ));
+}
+
+async function loadFullLedger() {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/ledger`);
+    const records = await res.json();
+    latestLedgerCache = Array.isArray(records) ? records : [];
+    renderRecentLedgerList(latestLedgerCache);
+    filterLedgerTable();
+  } catch (err) {
+    console.error("Failed to load full ledger:", err);
+  }
+}
+
+async function loadAuditTrail() {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/audit-trail`);
+    const logs = await res.json();
+    latestAuditCache = Array.isArray(logs) ? logs : [];
+    updateKpis();
+    const tbody = document.getElementById("audit-trail-tbody");
+    tbody.innerHTML = "";
+    if (latestAuditCache.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-slate-500">No audit trail records found.</td></tr>';
+      return;
+    }
+    latestAuditCache.forEach(l => {
+      const tr = document.createElement("tr");
+      tr.className = "hover:bg-white/[.05] transition";
+      tr.innerHTML = `
+        <td class="p-3.5 text-violet-300 font-bold">#${l.id}</td>
+        <td class="p-3.5 text-slate-400 text-[11px]">${l.timestamp}</td>
+        <td class="p-3.5 text-slate-300">${l.user}</td>
+        <td class="p-3.5 font-bold text-slate-200">${l.action}</td>
+        <td class="p-3.5 text-slate-400">${l.details}</td>`;
+      tbody.appendChild(tr);
+    });
+  } catch (err) {
+    console.error("Failed to load audit trail:", err);
+  }
+}
+
+function renderAuditResult(r, persist = true) {
+  currentResultRecord = r;
+  document.getElementById("res-engine").innerText = r.ai_engine || "CertiVerify 5-Pillar Engine";
+  document.getElementById("res-title").innerText = `${r.batch_id} — ${r.material_name || "Material"}`;
+  document.getElementById("res-supplier").innerText = `Supplier: ${r.supplier} | Audited: ${r.timestamp}`;
+
+  const isCompliant = r.status === "COMPLIANT" || r.status === "PASS";
+  const vb = document.getElementById("res-verdict-badge");
+  vb.innerText = r.verdict;
+  vb.className = `px-3 py-1.5 rounded-xl font-bold text-xs uppercase tracking-wider border ${
+    isCompliant ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-rose-500/15 text-rose-300 border-rose-500/30"
+  }`;
+
+  document.getElementById("res-risk").innerText = `Risk Score: ${r.risk_score}/100 | Confidence: ${r.confidence_score}%`;
+  document.getElementById("res-summary").innerText = r.summary;
+
+  const tbody = document.getElementById("parameters-table-body");
+  tbody.innerHTML = "";
+  const params = r.parameters || r.test_results || [];
+  if (params.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="p-5 text-center text-slate-500">No parameters available.</td></tr>';
+  } else {
+    params.forEach(p => {
+      const pass = p.status === "PASS";
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="p-3 font-semibold text-slate-200">${p.parameter}</td>
+        <td class="p-3 text-slate-400 text-xs">${p.specification}</td>
+        <td class="p-3 text-slate-200 text-xs">${p.result}</td>
+        <td class="p-3 text-violet-300 text-xs font-bold">${p.confidence || "99.5%"}</td>
+        <td class="p-3 text-right"><span class="px-2.5 py-1 rounded-lg text-[10px] font-bold ${
+          pass ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+        }">${p.status}</span></td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  const capaList = document.getElementById("res-capa-list");
+  capaList.innerHTML = "";
+  const capas = r.capa_recommendations || r.deviations || ["All parameters verified against USP monographs."];
+  capas.forEach(c => {
+    const li = document.createElement("li");
+    li.innerText = c;
+    capaList.appendChild(li);
+  });
+
+  document.getElementById("res-hash").innerText = `SHA-256 Dossier Seal: ${r.sha256_hash}`;
+  syncEsignBoxForBatch(r.batch_id);
+  if (persist) saveUserProgress({ lastResult: r });
+}
+</script>
+
+<script>
+/* CertiVerify UI Upgrade Layer — visuals only.
+   Does NOT touch API_BASE, auth, fetch calls, storage or data logic. */
+(function () {
+  'use strict';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const EASE = 'cubic-bezier(.2,.8,.2,1)';
+  const anim = (el, kf, o) => { if (reduce || !el || !el.animate) return; try { return el.animate(kf, o); } catch (e) {} };
+  const curRoute = () => { const a = $('.page-view.active'); return a ? a.id.replace('page-', '') : 'home'; };
+
+  /* ---------------- CSS ---------------- */
+  const css = `
+  html.ui-cursor,html.ui-cursor *{cursor:none!important}
+  #ui-cd,#ui-cr{position:fixed;top:0;left:0;pointer-events:none;z-index:99999;border-radius:50%;transform:translate(-50%,-50%)}
+  #ui-cd{width:6px;height:6px;background:#fff;mix-blend-mode:difference}
+  #ui-cr{width:34px;height:34px;border:1.5px solid rgba(155,125,255,.75);transition:width .25s,height .25s,background .25s,border-color .25s}
+  #ui-cr.h{width:60px;height:60px;background:rgba(124,92,255,.14);border-color:#ff5fa2}
+  #ui-cr.p{width:20px;height:20px;background:rgba(255,95,162,.35)}
+  #ui-three{position:fixed;inset:0;z-index:-1;pointer-events:none}
+  #auth-gate{background:rgba(7,6,13,.64)!important;backdrop-filter:blur(9px)!important;-webkit-backdrop-filter:blur(9px)!important}
+  #curtain{background:radial-gradient(900px circle at 50% 50%,rgba(124,92,255,.38),transparent 62%),linear-gradient(135deg,#120e28,#261645 48%,#3c1538)!important}
+  #curtain .font-display{font-size:clamp(1.6rem,5vw,3.2rem)!important;letter-spacing:-.02em}
+  .card{transition:border-color .3s,box-shadow .3s}
+  .card>*:not(.ui-bgicon){position:relative}
+  .card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(124,92,255,.2),transparent 62%)}
+  .card::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),rgba(255,95,162,.8),rgba(124,92,255,.55),transparent 70%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+  .card:hover::before,.card:hover::after{opacity:1}
+  .card>.ui-bgicon{position:absolute!important;right:18px;top:16px;font-size:2.3rem;color:#b9a6ff;opacity:.13;transition:opacity .4s,transform .5s}
+  .card:hover>.ui-bgicon{opacity:.4;transform:rotate(-10deg) scale(1.15)}
+  .grad{background-size:220% auto!important;animation:uiShine 6s linear infinite}
+  @keyframes uiShine{to{background-position:220% center}}
+  .btn-p{position:relative;overflow:hidden}
+  .btn-p::after{content:"";position:absolute;top:0;left:-70%;width:45%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.4),transparent);transform:skewX(-20deg);transition:left .7s;pointer-events:none}
+  .btn-p:hover::after{left:140%}
+  .btn-p:hover{box-shadow:0 18px 52px rgba(255,95,162,.5)}
+  .btn-g{transition:background .25s,border-color .25s}
+  .btn-g:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3)}
+  .dropzone{transition:all .3s}
+  .dropzone:hover{border-color:#7c5cff;background:rgba(124,92,255,.09);transform:translateY(-3px)}
+  .ui-chip{position:absolute;z-index:3;padding:9px 13px;border-radius:15px;font-size:11.5px;font-weight:600;color:#e7e5f2;background:rgba(20,17,38,.9);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(14px);box-shadow:0 18px 44px rgba(0,0,0,.5);transition:transform .15s ease-out;white-space:nowrap}
+  .ui-chip span{display:flex;align-items:center;gap:8px;animation:uiBob 5s ease-in-out infinite}
+  @keyframes uiBob{50%{transform:translateY(-10px)}}
+  .ui-ring{position:relative;width:112px;height:112px;flex-shrink:0}
+  .ui-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .ui-ring circle{fill:none;stroke-width:10;stroke-linecap:round}
+  .ui-ring .b{stroke:rgba(255,255,255,.08)}
+  .ui-ring .f{stroke:url(#uig);stroke-dasharray:314;stroke-dashoffset:314}
+  .ui-ring .n{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 27px Sora,sans-serif;color:#fff}
+  .ui-ring .n span{font-size:13px;color:#a8a4c2;margin-left:1px}
+  .page-view.active .ui-ring .f{animation:uiRing 1.8s .5s cubic-bezier(.2,.8,.2,1) forwards}
+  @keyframes uiRing{to{stroke-dashoffset:12.6}}
+  .ui-bar{height:7px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .ui-bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#7c5cff,#ff5fa2)}
+  .page-view.active .ui-bar i{animation:uiBar 1.5s .6s cubic-bezier(.2,.8,.2,1) forwards}
+  @keyframes uiBar{to{width:var(--w)}}
+  #ui-ticker{position:absolute;left:24px;right:250px;bottom:16px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+  #ui-ticker div{display:flex;gap:46px;width:max-content;animation:uiTick 32s linear infinite;font:600 12px Sora,sans-serif;color:#6f6a92;white-space:nowrap}
+  #ui-ticker i{color:#7c5cff;margin-right:9px;font-size:8px}
+  @keyframes uiTick{to{transform:translateX(-50%)}}
+  @media(max-width:900px),(max-height:690px){#ui-ticker{display:none}}
+  #ui-gauge{position:relative;width:76px;height:76px}
+  #ui-gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
+  #ui-gauge circle{fill:none;stroke-width:9;stroke-linecap:round}
+  #ui-gauge .b{stroke:rgba(255,255,255,.08)}
+  #ui-gauge .f{stroke-dasharray:314;stroke-dashoffset:314;transition:stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1),stroke .4s}
+  #ui-gauge .n{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 19px Sora,sans-serif;color:#fff;line-height:1}
+  #ui-gauge .n small{font:600 7.5px Inter,sans-serif;letter-spacing:.14em;color:#8a85a8;margin-top:3px}
+  .ui-orb{position:relative;width:104px;height:104px;margin:0 auto 18px}
+  .ui-orb i{position:absolute;inset:0;border-radius:50%;border:2px solid transparent;border-top-color:#7c5cff;animation:uiSpin 1.4s linear infinite}
+  .ui-orb i:nth-child(2){inset:10px;border-top-color:#ff5fa2;animation-duration:1.9s;animation-direction:reverse}
+  .ui-orb i:nth-child(3){inset:20px;border-top-color:#ffb84d;animation-duration:2.4s}
+  .ui-orb b{position:absolute;inset:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;background:radial-gradient(circle at 35% 30%,#c9b8ff,#7c5cff 55%,#2a1670);box-shadow:0 0 40px rgba(124,92,255,.8);animation:uiPulse 1.6s ease-in-out infinite}
+  @keyframes uiSpin{to{transform:rotate(360deg)}}
+  @keyframes uiPulse{50%{transform:scale(1.12)}}
+  .ui-step{display:flex;align-items:center;gap:11px;padding:9px 13px;border-radius:13px;font-size:13px;color:#6f6a92;transition:all .4s}
+  .ui-step .dt{width:20px;height:20px;border-radius:50%;border:1.5px solid #3a3560;display:flex;align-items:center;justify-content:center;font-size:9px;color:transparent;flex-shrink:0}
+  .ui-step.run{color:#fff;background:rgba(124,92,255,.14)}
+  .ui-step.run .dt{border-color:#7c5cff;animation:uiBlink 1s infinite}
+  .ui-step.done{color:#a8e8cf}
+  .ui-step.done .dt{background:#3df5a8;border-color:#3df5a8;color:#07060d}
+  @keyframes uiBlink{50%{opacity:.35}}
+  .ui-pbar{height:4px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:18px}
+  .ui-pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7c5cff,#ff5fa2);transition:width .7s}
+  @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+
+  /* ---------------- helpers ---------------- */
+  function count(el, to, dur, delay, pre, post) {
+    if (!el) return; pre = pre || ''; post = post || '';
+    const t0 = performance.now() + (delay || 0);
+    (function f(t) { const p = Math.max(0, Math.min((t - t0) / (dur || 1200), 1)); el.textContent = pre + Math.round(to * (1 - Math.pow(1 - p, 4))) + post; if (p < 1) requestAnimationFrame(f); })(performance.now());
+  }
+  function tilt(el, max, host) {
+    if (!fine || reduce || !el) return; host = host || el;
+    host.addEventListener('mousemove', e => {
+      const r = host.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      el.style.transition = 'transform .12s ease-out,border-color .3s,box-shadow .3s';
+      el.style.transform = 'perspective(900px) rotateX(' + (-y * max) + 'deg) rotateY(' + (x * max) + 'deg)';
+    });
+    host.addEventListener('mouseleave', () => { el.style.transition = 'transform .7s ' + EASE + ',border-color .3s,box-shadow .3s'; el.style.transform = ''; });
+  }
+  function magnet(el, k) {
+    if (!fine || reduce) return;
+    el.addEventListener('mousemove', e => { const r = el.getBoundingClientRect(); el.style.transform = 'translate(' + ((e.clientX - r.left - r.width / 2) * k) + 'px,' + ((e.clientY - r.top - r.height / 2) * k * 1.4) + 'px)'; });
+    el.addEventListener('mouseleave', () => { el.style.transform = ''; });
+  }
+
+  /* ---------------- custom cursor + spotlight ---------------- */
+  let mx = 0, my = 0;
+  addEventListener('pointermove', e => { mx = (e.clientX / innerWidth - .5) * 2; my = (e.clientY / innerHeight - .5) * 2; });
+  if (fine && !reduce) {
+    document.documentElement.classList.add('ui-cursor');
+    const cd = document.createElement('div'), cr = document.createElement('div'); cd.id = 'ui-cd'; cr.id = 'ui-cr';
+    document.body.append(cd, cr);
+    let cx = 0, cy = 0, rx = 0, ry = 0;
+    addEventListener('mousemove', e => { cx = e.clientX; cy = e.clientY; cd.style.left = cx + 'px'; cd.style.top = cy + 'px'; });
+    (function l() { rx += (cx - rx) * .16; ry += (cy - ry) * .16; cr.style.left = rx + 'px'; cr.style.top = ry + 'px'; requestAnimationFrame(l); })();
+    document.addEventListener('mouseover', e => cr.classList.toggle('h', !!(e.target.closest && e.target.closest('a,button,input,label,select,tr,[onclick]'))));
+    document.addEventListener('mousedown', () => cr.classList.add('p'));
+    document.addEventListener('mouseup', () => cr.classList.remove('p'));
+  }
+  if (fine) addEventListener('mousemove', e => {
+    const c = e.target.closest && e.target.closest('.card');
+    if (c) { const r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); }
+  });
+
+  /* ---------------- Three.js 3D scene ---------------- */
+  function initScene() {
+    const T = THREE, host = document.createElement('div'); host.id = 'ui-three'; document.body.appendChild(host);
+    const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(innerWidth, innerHeight); host.appendChild(renderer.domElement);
+    const scene = new T.Scene(), cam = new T.PerspectiveCamera(55, innerWidth / innerHeight, .1, 200); cam.position.z = 18;
+    scene.add(new T.AmbientLight(0x8a7cff, .7));
+    const l1 = new T.PointLight(0x7c5cff, 2, 60); l1.position.set(8, 7, 10);
+    const l2 = new T.PointLight(0xff5fa2, 1.7, 60); l2.position.set(-8, -5, 8);
+    const l3 = new T.PointLight(0xffb84d, .9, 50); l3.position.set(0, -9, 6);
+    scene.add(l1, l2, l3);
+    const field = (n, color, size) => {
+      const g = new T.BufferGeometry(), p = new Float32Array(n * 3);
+      for (let i = 0; i < n * 3; i++) p[i] = (Math.random() - .5) * 64;
+      g.setAttribute('position', new T.BufferAttribute(p, 3));
+      const m = new T.Points(g, new T.PointsMaterial({ color: color, size: size, transparent: true, opacity: .75 })); scene.add(m); return m;
+    };
+    const small = innerWidth < 768;
+    const pA = field(small ? 450 : 1000, 0xa78bfa, .09), pB = field(small ? 200 : 420, 0xff5fa2, .07);
+    const hero = new T.Group(); scene.add(hero);
+    const baseEm = new T.Color(0x2a1670);
+    const core = new T.Mesh(new T.IcosahedronGeometry(2.1, 0), new T.MeshStandardMaterial({ color: 0x7c5cff, metalness: .65, roughness: .22, flatShading: true, emissive: 0x2a1670, emissiveIntensity: .8 }));
+    const wire = new T.Mesh(new T.IcosahedronGeometry(3.3, 1), new T.MeshBasicMaterial({ color: 0xc9b8ff, wireframe: true, transparent: true, opacity: .28 }));
+    const ringA = new T.Mesh(new T.TorusGeometry(4.6, .04, 10, 160), new T.MeshBasicMaterial({ color: 0xff5fa2, transparent: true, opacity: .75 }));
+    const ringB = new T.Mesh(new T.TorusGeometry(5.5, .03, 10, 160), new T.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: .5 }));
+    ringA.rotation.x = 1.15; ringB.rotation.set(.5, .9, 0);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx2 = cv.getContext('2d');
+    const gr = cx2.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(155,125,255,.9)'); gr.addColorStop(.4, 'rgba(124,92,255,.35)'); gr.addColorStop(1, 'rgba(124,92,255,0)');
+    cx2.fillStyle = gr; cx2.fillRect(0, 0, 128, 128);
+    const glow = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .6 })); glow.scale.set(15, 15, 1);
+    hero.add(glow, core, wire, ringA, ringB);
+    const sats = [0xff5fa2, 0xffb84d, 0x2f6bff].map(c => { const m = new T.Mesh(new T.SphereGeometry(.2, 16, 16), new T.MeshBasicMaterial({ color: c })); hero.add(m); return m; });
+
+    function target() {
+      const w = innerWidth / innerHeight, hh = 9.37, hw = hh * w, gate = $('#auth-gate'), locked = gate && !gate.classList.contains('unlocked'), r = curRoute();
+      if (locked) return { x: 0, y: 0, s: w > 1 ? 1.15 : .8 };
+      if (innerWidth < 768) return r === 'home' ? { x: 0, y: hh * .55, s: .5 } : { x: hw * .7, y: -hh * .6, s: .3 };
+      if (r === 'home') return { x: hw * .5, y: .3, s: .95 };
+      const sp = { upload: [-.82, -.55], result: [.82, -.55], ledger: [-.82, .55], trail: [.82, .55], framework: [0, -.9] }[r] || [0, 0];
+      return { x: sp[0] * hw, y: sp[1] * hh, s: .42 };
+    }
+    const cur = { x: 0, y: 0, s: 1 }; let t = 0, burst = 0, flashT = 0; const flashC = new T.Color(), b1 = new T.Color(0x7c5cff), b2 = new T.Color(0xff5fa2);
+    window.__uiBurst = () => { burst = 1; };
+    window.__uiFlash = hex => { flashC.set(hex); flashT = 1; };
+    const speed = reduce ? .2 : 1;
+    (function loop() {
+      requestAnimationFrame(loop); if (document.hidden) return;
+      t += .01 * speed; const g = target();
+      cur.x += (g.x - cur.x) * .045; cur.y += (g.y - cur.y) * .045; cur.s += (g.s - cur.s) * .045;
+      hero.position.set(cur.x, cur.y, 0); hero.scale.setScalar(cur.s * (1 + burst * .25)); burst *= .93;
+      core.rotation.x = t * .6 + my * .5; core.rotation.y = t * .9 + mx * .7;
+      wire.rotation.y = -t * .5 + mx * .4; wire.rotation.x = t * .3;
+      ringA.rotation.z = t * 1.1; ringB.rotation.z = -t * .8;
+      sats.forEach((m, i) => { const a = t * (1.4 + i * .35) + i * 2.1, rr = 4.6 + i * .45; m.position.set(Math.cos(a) * rr, Math.sin(a) * rr * .42, Math.sin(a) * rr * .9); });
+      pA.rotation.y += .0007 * speed; pA.rotation.x += .0003 * speed; pB.rotation.y -= .0005 * speed;
+      cam.position.x += (mx * 1.8 - cam.position.x) * .04; cam.position.y += (-my * 1.2 - cam.position.y) * .04; cam.lookAt(0, 0, 0);
+      if (flashT > .01) { flashT *= .985; l1.color.copy(b1).lerp(flashC, Math.min(1, flashT)); l2.color.copy(b2).lerp(flashC, Math.min(1, flashT)); core.material.emissive.copy(baseEm).lerp(flashC, flashT * .6); }
+      renderer.render(scene, cam);
+    })();
+    addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+  }
+  if (window.THREE) initScene();
+  else { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; s.onload = initScene; document.head.appendChild(s); }
+
+  /* ---------------- page entrance + route hooks ---------------- */
+  function enter(page, base) {
+    if (reduce || !page) return;
+    const list = $$('.pill-badge,h1,h2,.card,.btn-p,.btn-g,p', page).filter(el => el.offsetParent !== null && !(el.parentElement && el.parentElement.closest('.card'))).slice(0, 16);
+    list.forEach((el, i) => {
+      const isCard = el.classList.contains('card');
+      anim(el, [{ opacity: 0, transform: 'translateY(' + (isCard ? 40 : 30) + 'px)' + (isCard ? ' scale(.97)' : ''), filter: isCard ? 'none' : 'blur(8px)' }, { opacity: 1, transform: 'none', filter: isCard ? 'none' : 'blur(0)' }], { duration: 800, delay: base + i * 70, easing: EASE, fill: 'backwards' });
+    });
+  }
+  function counters(page) {
+    $$('.bnum', page).forEach(el => {
+      const o = el.dataset.o || (el.dataset.o = el.textContent.trim()), m = o.match(/(\d+)/); if (!m) return;
+      count(el, +m[1], 1500, 350, o.slice(0, m.index), o.slice(m.index + m[1].length));
+    });
+    count($('#ui-hero-n'), 96, 1800, 600);
+  }
+  let lastRoute = null;
+  function onRoute(id, base) {
+    if (id === lastRoute) return; lastRoute = id;
+    const page = $('#page-' + id); if (window.__uiBurst) window.__uiBurst();
+    enter(page, base); if (id === 'home') counters(page);
+  }
+  $$('.page-view').forEach(p => new MutationObserver(() => { if (p.classList.contains('active')) onRoute(p.id.replace('page-', ''), 380); }).observe(p, { attributes: true, attributeFilter: ['class'] }));
+
+  /* ---------------- home: rich preview card, chips, ticker ---------------- */
+  function buildHome() {
+    const home = $('#page-home'); if (!home) return;
+    const card = home.querySelector('[class*="col-span-5"] .card'); if (!card) return;
+    const wrap = card.parentElement; wrap.style.position = 'relative';
+    const rows = [['USP Assay Threshold', '99.4%', 99], ['ICH Q3D Heavy Metals', 'Low Risk', 82], ['PO Cross-Match', 'Verified', 96]];
+    card.innerHTML = '<div class="flex items-center justify-between mb-5"><span class="text-sm font-bold text-white">Amoxicillin API</span><span class="text-[10px] font-semibold uppercase tracking-widest px-2.5 py-1 rounded-full bg-white/[.06] text-slate-300 border border-white/10">Sample preview</span></div>' +
+      '<div class="flex items-center gap-5 mb-6"><div class="ui-ring"><svg viewBox="0 0 120 120"><defs><linearGradient id="uig" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#ff5fa2"/></linearGradient></defs><circle class="b" cx="60" cy="60" r="50"/><circle class="f" cx="60" cy="60" r="50"/></svg><div class="n"><b id="ui-hero-n">0</b><span>%</span></div></div>' +
+      '<div><p class="text-[10px] tracking-widest text-slate-500 font-semibold">CONFIDENCE SCORE</p><p class="text-xs text-slate-400 mt-1.5">Status: <span class="text-emerald-300 font-semibold">COMPLIANT</span></p></div></div>' +
+      '<div class="space-y-3.5">' + rows.map((r, i) => '<div><div class="flex justify-between text-xs text-slate-300 mb-1.5"><span>' + r[0] + '</span><span class="text-white font-semibold">' + r[1] + '</span></div><div class="ui-bar"><i style="--w:' + r[2] + '%;animation-delay:' + (.6 + i * .15) + 's"></i></div></div>').join('') + '</div>';
+    [['top:-18px;right:-8px', 'fa-circle-check text-emerald-400', 'All parameters passed', 2.2], ['bottom:34px;left:-34px', 'fa-fingerprint text-violet-400', 'Tamper-proof seal', 3], ['bottom:-22px;right:26px', 'fa-bolt text-amber-400', 'Audit in seconds', 1.6]].forEach((c, i) => {
+      const d = document.createElement('div'); d.className = 'ui-chip'; d.dataset.d = c[3]; d.style.cssText = c[0];
+      d.innerHTML = '<span style="animation-delay:-' + (i * 1.6) + 's"><i class="fa-solid ' + c[1] + '"></i>' + c[2] + '</span>'; wrap.appendChild(d);
+    });
+    if (fine && !reduce) {
+      tilt(card, 12, wrap);
+      wrap.addEventListener('mousemove', e => { const r = wrap.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; $$('.ui-chip', wrap).forEach(c => c.style.transform = 'translate(' + (x * c.dataset.d * 20) + 'px,' + (y * c.dataset.d * 20) + 'px)'); });
+      wrap.addEventListener('mouseleave', () => $$('.ui-chip', wrap).forEach(c => c.style.transform = ''));
+    }
+    const names = ['USP Monographs', 'European Pharmacopoeia', 'ICH Q3D', 'FDA 21 CFR Part 11', 'SHA-256 Sealing', 'CoA ↔ PO Matching', 'CAPA Directives', 'Batch Anomaly Screening'];
+    const items = names.map(n => '<span><i class="fa-solid fa-diamond"></i>' + n + '</span>').join('');
+    const tk = document.createElement('div'); tk.id = 'ui-ticker'; tk.innerHTML = '<div>' + items + items + '</div>'; home.appendChild(tk);
+    $$('.card', home).forEach(c => { if (c !== card) tilt(c, 10); });
+  }
+
+  /* ---------------- framework icons + tilt ---------------- */
+  function buildFramework() {
+    const icons = ['fa-brain', 'fa-scale-balanced', 'fa-code-compare', 'fa-fingerprint', 'fa-chart-line'];
+    $$('#page-framework .card').forEach((c, i) => { c.insertAdjacentHTML('beforeend', '<i class="fa-solid ' + (icons[i] || 'fa-cube') + ' ui-bgicon"></i>'); tilt(c, 9); });
+  }
+
+  /* ---------------- result: risk gauge + 3D verdict flash ---------------- */
+  function buildGauge() {
+    const badge = $('#res-verdict-badge'); if (!badge) return; const holder = badge.parentElement;
+    holder.style.cssText += ';display:flex;flex-direction:column;align-items:flex-end;gap:6px';
+    const g = document.createElement('div'); g.id = 'ui-gauge';
+    g.innerHTML = '<svg viewBox="0 0 120 120"><defs><linearGradient id="uig2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#ff5fa2"/></linearGradient></defs><circle class="b" cx="60" cy="60" r="50"/><circle class="f" id="ui-gauge-f" cx="60" cy="60" r="50" stroke="url(#uig2)"/></svg><div class="n"><b id="ui-gauge-n">--</b><small>RISK</small></div>';
+    holder.insertBefore(g, holder.firstChild);
+  }
+  function enhanceResult(r) {
+    const risk = Number(r.risk_score), ok = r.status === 'COMPLIANT' || r.status === 'PASS', f = $('#ui-gauge-f'), n = $('#ui-gauge-n'); if (!f || !n) return;
+    f.setAttribute('stroke', ok ? 'url(#uig2)' : '#fb7185'); f.style.strokeDashoffset = 314;
+    if (isNaN(risk)) n.textContent = '--'; else { count(n, risk, 1200, 150); setTimeout(() => { f.style.strokeDashoffset = 314 * (1 - Math.max(0, Math.min(100, risk)) / 100); }, 80); }
+    anim($('#res-verdict-badge'), [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .6 }, { transform: 'scale(1)', opacity: 1 }], { duration: 700, easing: EASE });
+    if (window.__uiFlash) window.__uiFlash(ok ? 0x3df5a8 : 0xfb4a6a);
+  }
+  if (typeof window.renderAuditResult === 'function') {
+    const orig = window.renderAuditResult;
+    window.renderAuditResult = function (r, p) { const out = orig.apply(this, arguments); try { enhanceResult(r); } catch (e) {} return out; };
+  }
+
+  /* ---------------- processing overlay (visual replacement) ---------------- */
+  let procT = null, procHide = null, procTitle = '';
+  window.startAuditProcessingAnimation = function () {
+    const ov = $('#audit-processing'); if (!ov) return; clearInterval(procT); clearTimeout(procHide);
+    procTitle = ($('#res-title') || {}).textContent;
+    const steps = ['Extracting parameters', 'Validating against USP / ICH Q3D', 'Cross-checking PO', 'Sealing with SHA-256'];
+    $('.card', ov).innerHTML = '<div class="ui-orb"><i></i><i></i><i></i><b><em class="fa-solid fa-microchip"></em></b></div><h3 class="font-display text-xl font-bold text-white">Running 5-Pillar Audit</h3><p id="proc-step-text" class="text-sm text-violet-300 font-medium mt-1.5">' + steps[0] + '</p><div class="mt-5 space-y-1.5 text-left">' + steps.map((s, i) => '<div class="ui-step" data-i="' + i + '"><span class="dt"><i class="fa-solid fa-check"></i></span><span>' + s + '</span></div>').join('') + '</div><div class="ui-pbar"><i id="ui-pfill"></i></div>';
+    let i = 0;
+    const paint = () => { $$('.ui-step', ov).forEach((el, k) => el.className = 'ui-step' + (k < i ? ' done' : k === i ? ' run' : '')); $('#proc-step-text').textContent = steps[i]; $('#ui-pfill').style.width = Math.min(12 + i * 24, 92) + '%'; if (window.__uiBurst) window.__uiBurst(); };
+    ov.classList.add('active'); paint();
+    procT = setInterval(() => { if (i < 3) { i++; paint(); } }, 1300);
+  };
+  window.stopAuditProcessingAnimation = function () {
+    const ov = $('#audit-processing'); if (!ov) return; clearInterval(procT);
+    const success = ($('#res-title') || {}).textContent !== procTitle;
+    if (success) { $$('.ui-step', ov).forEach(el => el.className = 'ui-step done'); const f = $('#ui-pfill'); if (f) f.style.width = '100%'; }
+    procHide = setTimeout(() => ov.classList.remove('active'), success ? 450 : 0);
+  };
+
+  /* ---------------- animated rows ---------------- */
+  ['#ledger-list', '#full-ledger-tbody', '#audit-trail-tbody', '#parameters-table-body', '#res-capa-list'].forEach(sel => {
+    const el = $(sel); if (!el || reduce) return;
+    new MutationObserver(ms => {
+      const added = []; ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) added.push(n); }));
+      added.slice(0, 24).forEach((n, i) => anim(n, [{ opacity: 0, transform: 'translateX(-26px)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: i * 45, easing: EASE, fill: 'backwards' }));
+    }).observe(el, { childList: true });
+  });
+
+  /* ---------------- magnetic buttons ---------------- */
+  $$('.btn-p,.btn-g,.navbtn').forEach(b => magnet(b, b.classList.contains('navbtn') ? .1 : .16));
+
+  /* ---------------- boot ---------------- */
+  buildHome(); buildFramework(); buildGauge();
+  const nav = $('#nav'); if (nav) anim(nav, [{ transform: 'translateX(-50%) translateY(-26px)', opacity: 0 }, { transform: 'translateX(-50%) translateY(0)', opacity: 1 }], { duration: 900, easing: EASE, fill: 'backwards', delay: 200 });
+  const gate = $('#auth-gate');
+  if (gate && !gate.classList.contains('unlocked')) anim($('.card', gate), [{ opacity: 0, transform: 'translateY(34px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 900, easing: EASE, fill: 'backwards', delay: 150 });
+  if (gate) new MutationObserver(() => { if (gate.classList.contains('unlocked')) { lastRoute = null; onRoute(curRoute(), 250); } }).observe(gate, { attributes: true, attributeFilter: ['class'] });
+  onRoute(curRoute(), 150);
+})();
+</script>
+</body>
+</html>
