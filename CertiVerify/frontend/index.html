@@ -196,25 +196,61 @@ input[type=file]::file-selector-button {
 
 <style id="certiverify-print-fix">
 @media print {
-  #res-title, #res-hash, #res-supplier {
+  @page {
+    size: A4 portrait;
+    margin: 12mm 12mm 12mm 12mm;
+  }
+  html, body {
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  #result-card {
+    padding: 14px 16px !important;
+    margin: 0 !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+  #res-title {
+    font-size: 16pt !important;
+    line-height: 1.25 !important;
+    margin-top: 2px !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: break-word !important;
+  }
+  #res-supplier, #res-hash {
     white-space: normal !important;
     overflow: visible !important;
     text-overflow: clip !important;
     max-width: 100% !important;
-    word-break: break-all;
+    word-break: break-all !important;
   }
-  #result-card, #result-card .inner-scroll, #result-card .inner-scroll-x, #result-card [class*="max-h-"] {
+  #result-card .inner-scroll, #result-card .inner-scroll-x, #result-card [class*="max-h-"] {
     max-height: none !important;
     height: auto !important;
     overflow: visible !important;
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
   }
   #result-card table {
     min-width: 0 !important;
     width: 100% !important;
   }
+  #result-card th, #result-card td {
+    padding: 5px 8px !important;
+    font-size: 9pt !important;
+  }
+  #res-capa-list li {
+    font-size: 9pt !important;
+    line-height: 1.35 !important;
+  }
 }
 </style>
-
 </head>
 <body>
 
