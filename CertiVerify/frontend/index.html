@@ -193,6 +193,28 @@ input[type=file]::file-selector-button {
   .card { background: #fff !important; color: #111 !important; border: 1px solid #ccc !important; box-shadow: none !important; max-height: none !important; }
 }
 </style>
+
+<style id="certiverify-print-fix">
+@media print {
+  #res-title, #res-hash, #res-supplier {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    max-width: 100% !important;
+    word-break: break-all;
+  }
+  #result-card, #result-card .inner-scroll, #result-card .inner-scroll-x, #result-card [class*="max-h-"] {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  #result-card table {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+}
+</style>
+
 </head>
 <body>
 
